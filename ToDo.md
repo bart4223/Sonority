@@ -1,0 +1,53 @@
+# Sonority – ToDo (Bart4223)
+
+Status: [x] done · [ ] open. Each phase is tested before the next one starts.
+
+## Phase 0 – Preparation  (delivered, waiting for review)
+- [x] Goal and scope
+- [x] Signal model and architecture draft
+- [x] Phase plan
+
+## Phase 1 – First sound (spike)
+Question: does an AudioWorklet run in the artifact and in the Mac app?
+- [ ] Start/stop button, sine tone, frequency and volume
+- [ ] Worklet code embedded in the single HTML file
+- [ ] Test in browser, artifact and Mac app
+- Done when: a clean tone plays in all three. If not: decide on another audio route first.
+
+## Phase 2 – Core
+Question: does the module model hold up?
+- [ ] Module definition (inputs, outputs, parameters, process)
+- [ ] Patch graph with processing order and one-sample feedback
+- [ ] VCO (sine, saw, square with PolyBLEP), VCA, Output
+- [ ] Tests, including offline rendering of a patch
+
+## Phase 3 – Rack and cables
+Question: does patching feel good?
+- [ ] Panels in rack rows, knobs, jacks
+- [ ] Drag cables, remove cables
+- [ ] Scope module
+- [ ] Dark mode following the system, "Modern look" checkbox
+
+## Phase 4 – Make it move
+Question: can it play a sequence on its own?
+- [ ] Clock module (idea: borrowed from Clocks)
+- [ ] Step sequencer (idea: a pixel grid borrowed from Grids)
+- [ ] ADSR envelope
+
+## Phase 5 – Console
+- [ ] Command table as single source (console, help, autocomplete, suggestion)
+
+## Phase 6 – Patch files and samples
+- [ ] Save/load patches as JSON, restore on start
+- [ ] Several sample patches
+- [ ] Patch editor with help and live validation
+
+## Phase 7 – Wiki
+- [ ] One short GIF per phase, wiki.md
+
+## Ideas (not planned)
+Filter, LFO, noise, mixer, quantizer, delay, curve as envelope or waveform (from Curves),
+MIDI keyboard input, recording to WAV
+
+## Open questions
+- More instrument to play, or more lab to experiment with? (current assumption: lab)
