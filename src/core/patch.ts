@@ -1,7 +1,7 @@
 // The patch graph. Changes are described by commands, the same ones the console will use later.
 // Changing the patch may allocate; next() must not.
 
-import { clamp, type ModuleType, type Process } from "./module.ts";
+import { AUDIO_VOLTS, clamp, type ModuleType, type Process } from "./module.ts";
 import { moduleTypes } from "./modules/index.ts";
 
 export type Command =
@@ -147,7 +147,8 @@ export class Patch {
     }
     let sum = 0;
     for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];
-    return sum;
+    // several outputs add up, the speakers still get at most ±5 V
+    return Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, sum));
   }
 
   /** Peak volts per output ("vco1.saw") since the last call. */
@@ -168,6 +169,13 @@ export class Patch {
       if (frame) frames[node.id] = frame;
     }
     return frames;
+  }
+
+  /** First unused name for a new module: vco1, vco2 … */
+  freeId(type: string): string {
+    let n = 1;
+    while (this.nodes.has(type + n)) n++;
+    return type + n;
   }
 
   modules(): { id: string; type: ModuleType; values: number[] }[] {

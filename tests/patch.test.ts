@@ -81,3 +81,20 @@ test("wrong commands are refused with a message", () => {
   assert.throws(() => p.apply({ op: "patch", from: "vco1.tri", to: "vca1.in" }), /No output/);
   assert.throws(() => p.apply({ op: "set", target: "vco9.freq", value: 1 }), /No module/);
 });
+
+test("new modules get the first free name", () => {
+  const p = voice();
+  assert.equal(p.freeId("vco"), "vco2");
+  p.apply({ op: "remove", id: "vco1" });
+  assert.equal(p.freeId("vco"), "vco1");
+});
+
+test("two outputs together stay within ±5 V", () => {
+  const p = voice();
+  p.apply({ op: "add", type: "out", id: "out2" });
+  p.apply({ op: "patch", from: "vca1.out", to: "out2.in" });
+  p.apply({ op: "set", target: "out2.volume", value: 1 });
+  p.apply({ op: "set", target: "out2.on", value: 1 });
+  render(p, RATE);
+  assert.ok(peak(render(p, RATE)) <= 5);
+});

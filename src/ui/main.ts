@@ -52,7 +52,14 @@ function buildRack(): void {
   const rows = [element("div", "row"), element("div", "row")];
   for (const { id, type, values } of patch.modules()) {
     const panel = element("section", `panel ${type.type}`);
-    panel.append(element("h2", "", id));
+    const title = element("h2", "", id);
+    const close = element("button", "close", "×");
+    close.type = "button";
+    close.title = `Remove ${id}`;
+    close.setAttribute("aria-label", `Remove ${id}`);
+    close.addEventListener("click", () => removeModule(id));
+    title.append(close);
+    panel.append(title);
     if (type.type === "scope") {
       const canvas = element("canvas");
       canvas.width = 440;
@@ -77,6 +84,28 @@ function buildRack(): void {
     rows[type.type === "vco" ? 0 : 1].append(panel);
   }
   rack.prepend(...rows);
+}
+
+function rebuildRack(): void {
+  rack.querySelectorAll(".row").forEach((row) => row.remove());
+  screens.clear();
+  meters.clear();
+  buildRack();
+}
+
+function addModule(type: string): void {
+  const id = patch.freeId(type);
+  run({ op: "add", type, id });
+  if (type === "out") run({ op: "set", target: `${id}.on`, value: playing ? 1 : 0 });
+  rebuildRack();
+  status(`Added ${id}`);
+}
+
+/** Its cables go with it. */
+function removeModule(id: string): void {
+  run({ op: "remove", id });
+  rebuildRack();
+  status(`Removed ${id}`);
 }
 
 function receive(message: FromWorklet): void {
@@ -139,6 +168,9 @@ run({ op: "patch", from: "vco1.sine", to: "vca1.in" });
 run({ op: "patch", from: "vca1.out", to: "out1.in" });
 run({ op: "patch", from: "vca1.out", to: "scope1.in" });
 buildRack();
+document.querySelectorAll<HTMLButtonElement>("[data-add]").forEach((add) => {
+  add.addEventListener("click", () => addModule(add.dataset.add!));
+});
 
 const layer = cableLayer(rack, {
   cables: () => patch.cables(),

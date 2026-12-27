@@ -33,6 +33,7 @@ Question: does patching feel good?
 - [x] A dot travels along the cable to show the signal flow (for example in time with clock or gate)
 - [x] Scope module
 - [x] Dark mode following the system, "Modern look" checkbox
+- [x] Add and remove modules
 
 ## Phase 4 – Make it move
 Question: can it play a sequence on its own?

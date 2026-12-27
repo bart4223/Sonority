@@ -133,7 +133,8 @@ export function cableLayer(rack: HTMLElement, host: Host) {
   });
 
   const removeSelected = () => {
-    if (selected) host.disconnect(selected);
+    // the module of a selected cable may have been removed meanwhile
+    if (host.cables().some(([, to]) => to === selected)) host.disconnect(selected!);
     selected = null;
   };
   remove.addEventListener("click", removeSelected);
