@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–6 done, 7–10 open
+# Sonority – ToDo (Bart4223) · Phases 0–7 done, 8–10 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -53,7 +53,7 @@ Question: can it play a sequence on its own?
 - [x] Patch editor with help and live validation
 - [x] Question before unsaved changes are replaced
 
-## Phase 7 – More modules and samples  (delivered, waiting for test)
+## Phase 7 – More modules and samples  (done)
 - [x] VCF (low, band and high pass), LFO, noise, mixer
 - [x] Delay and reverb
 - [x] Samples: acid line, wind, drum beat, echo melody, little band

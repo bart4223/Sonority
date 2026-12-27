@@ -5,7 +5,7 @@ export const scope: ModuleType = {
   type: "scope",
   inputs: ["in"],
   outputs: [],
-  params: [{ name: "time", min: 2, max: 200, value: 20, log: true }], // milliseconds per screen
+  params: [{ name: "time", min: 2, max: 200, value: 20, log: true, unit: "ms" }], // per screen
   create(sampleRate) {
     const capture = new Capture();
     return Object.assign(
