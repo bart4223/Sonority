@@ -3,8 +3,8 @@
 A modular synthesizer in the style of a Eurorack, built as a single-page app by Bart4223.
 Every module is a panel with knobs and jacks. Cables and console commands connect them.
 
-This project is **exploratory**. The plan is a direction, not a contract: each phase answers
-a question, and the answer may change what comes next.
+It is meant as an **instrument to play**. It started as a lab: each phase answered a question, and
+the answer could change what came next. The [wiki](wiki/wiki.md) shows the phases in pictures and sound.
 
 ## Goals
 - Be an instrument to play
@@ -37,6 +37,8 @@ npm install
 npm test        # core tests
 npm run check   # type check
 npm run build   # dist/Sonority.html
+npm run gifs    # wiki pictures (needs Python with playwright and pillow)
+npm run sounds  # wiki sound clips (needs ffmpeg)
 ```
 
 ## Patching
@@ -144,6 +146,9 @@ src/core      modules, patch graph, DSP, patch files (no DOM, no Web Audio, test
 src/worklets  AudioWorklet: runs the whole patch graph in one processor
 src/ui        rack, panels, cables, console
 dist/Sonority.html   single file built with esbuild
+samples/      patch files to load
+wiki/         wiki.md with one GIF per phase and sound clips
+tools/        scripts that make them
 ```
 TypeScript throughout. The UI sends changes (add module, patch, set value) to the worklet as
 messages; the worklet sends scope and meter data back. No allocations in the per-sample loop.

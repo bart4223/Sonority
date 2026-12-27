@@ -5,7 +5,9 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --experimental-strip-types --test \"tests/*.test.ts\"",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "gifs": "python3 tools/make_gifs.py",
+    "sounds": "node --experimental-strip-types tools/make_sounds.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

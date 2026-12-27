@@ -73,8 +73,10 @@ Question: can it play a sequence on its own?
 - [x] Voice stealing when all voices are busy
 - [x] Chord samples
 
-## Phase 11 – Wiki
-- [ ] One short GIF per phase, wiki.md
+## Phase 11 – Wiki (delivered, waiting for test)
+- [x] One short GIF per phase, wiki.md
+- [x] Sound clips for the phases you can hear
+- [x] `tools/make_gifs.py` and `tools/make_sounds.ts` kept in the project
 
 ## Direction
 Sonority is meant as an instrument to play. The lab was the starting point.
