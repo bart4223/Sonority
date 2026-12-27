@@ -6,6 +6,7 @@ export const scope: ModuleType = {
   inputs: ["in"],
   outputs: [],
   params: [{ name: "time", min: 2, max: 200, value: 20, log: true, unit: "ms" }], // per screen
+  poly: "sum",
   create(sampleRate) {
     const capture = new Capture();
     return Object.assign(

@@ -12,6 +12,7 @@ export const delay: ModuleType = {
     { name: "feedback", min: 0, max: 0.95, value: 0.4, smooth: true },
     { name: "mix", min: 0, max: 1, value: 0.35, smooth: true },
   ],
+  poly: "sum",
   create(sampleRate) {
     const buffer = new Float32Array(Math.ceil(MAX_SECONDS * sampleRate) + 2);
     let write = 0;

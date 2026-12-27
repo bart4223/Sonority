@@ -68,10 +68,10 @@ Question: can it play a sequence on its own?
 - [x] Quantizer: snaps a voltage to the notes of a scale
 - [x] Curve from Curves, usable as waveform or envelope
 
-## Phase 10 – Polyphony
-- [ ] Play chords: several voices from the keyboard and MIDI, one patch for all of them
-- [ ] Voice stealing when all voices are busy
-- [ ] Chord samples
+## Phase 10 – Polyphony (delivered, waiting for test)
+- [x] Play chords: several voices from the keyboard and MIDI, one patch for all of them
+- [x] Voice stealing when all voices are busy
+- [x] Chord samples
 
 ## Phase 11 – Wiki
 - [ ] One short GIF per phase, wiki.md

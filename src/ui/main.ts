@@ -42,6 +42,7 @@ const followers = new Map<string, (position: number) => void>();
 function run(command: Command): void {
   patch.apply(command);
   engine?.send(command);
+  if (command.op !== "note") showVoices();
 }
 
 const status = (text: string) => (byId("status").textContent = text);
@@ -71,12 +72,21 @@ function jacks(id: string, names: string[], kind: "in" | "out"): HTMLElement {
 /** Redraws the curves, their colours come from the page. */
 let curves: (() => void)[] = [];
 
+/** "×4" behind the name of every module that exists once per voice. */
+function showVoices(): void {
+  for (const { id, voices } of patch.modules()) {
+    const badge = rack.querySelector(`[data-module="${id}"] .voices`);
+    if (badge) badge.textContent = voices > 1 ? `×${voices}` : "";
+  }
+}
+
 function buildRack(): void {
   const panels: HTMLElement[] = [];
   for (const { id, type, values, data, text } of patch.modules()) {
     const panel = element("section", `panel ${type.type}`);
     panel.dataset.module = id;
     const title = element("h2", "", id);
+    title.append(element("span", "voices"));
     layout.movable(panel, title);
     const close = element("button", "close", "×");
     close.type = "button";
@@ -148,6 +158,7 @@ function buildRack(): void {
   rack.prepend(...panels); // before the cables, so that they stay on top
   layout.place();
   showKeys();
+  showVoices();
   curves.forEach((draw) => draw());
 }
 

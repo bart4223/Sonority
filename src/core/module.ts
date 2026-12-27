@@ -14,6 +14,9 @@ export type Process = {
   note?: (semitones: number, on: boolean) => void;
   /** Only for modules with a "text", called when it changes. Throws if the text is wrong. */
   load?: (text: string) => void;
+  /** Only for a voice source: how many voices there are, and one sample of all of them. */
+  setVoices?: (count: number) => void;
+  spread?: (params: Float64Array, outputs: Float64Array[]) => void;
 };
 
 export type ModuleType = {
@@ -25,6 +28,8 @@ export type ModuleType = {
   data?: { values: number[]; min: number; max: number };
   /** Only for modules set by a text, the formula of a curve: the text at the start. */
   text?: string;
+  /** "source": has a "voices" knob. "sum": one instance for all voices. Else: one per voice it gets. */
+  poly?: "source" | "sum";
   create(sampleRate: number): Process;
 };
 

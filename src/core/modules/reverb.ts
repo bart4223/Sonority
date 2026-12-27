@@ -17,6 +17,7 @@ export const reverb: ModuleType = {
     { name: "damp", min: 0, max: 1, value: 0.5, smooth: true },
     { name: "mix", min: 0, max: 1, value: 0.3, smooth: true },
   ],
+  poly: "sum",
   create(sampleRate) {
     const line = (length: number) => ({ buffer: new Float32Array(Math.round((length * sampleRate) / 44100)), at: 0, low: 0 });
     const combs = COMBS.map(line);

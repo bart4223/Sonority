@@ -15,7 +15,6 @@ a question, and the answer may change what comes next.
 ## Not (yet) goals
 - Emulating real hardware modules or analog circuits
 - Plugin formats (AU/VST), DAW integration
-- Polyphony (planned for Phase 10)
 
 ## Cables
 Cables are splines, taken over from [Splines2](https://github.com/bart4223/Splines2). Each one is a
@@ -53,7 +52,7 @@ npm run build   # dist/Sonority.html
 |---|---|---|---|
 | Clock | | gate | tempo |
 | Sequencer | clock | pitch, gate | 16 steps |
-| Keyboard | | pitch, gate | octave, glide |
+| Keyboard | | pitch, gate | octave, glide, voices |
 | ADSR | gate | env | attack, decay, sustain, release |
 | LFO | | sine, tri, saw, square | rate, level |
 | Quantizer | in | out, change | scale, root |
@@ -99,9 +98,23 @@ With the VCO at 131 Hz the left key is a C.
   `Z` / `X` (on a German keyboard `Y` / `X`) change the octave.
 - **MIDI:** connect a keyboard and press **MIDI**. C3 is the left key. It needs a browser with Web MIDI
   (Chrome) and `dist/Sonority.html`. The artifact offers no MIDI permission, so expect it to be blocked there.
-- One note at a time: the key pressed last wins. `glide` slides from note to note.
+- With one voice (the default) the key pressed last wins. `glide` slides from note to note.
+- `voices` 2 to 8 plays chords, see [Polyphony](#polyphony)
 
 A key starts the sound if it is stopped.
+
+## Polyphony
+Set `voices` on the Keyboard (console: `set keys1.voices 6`) or load **Chord pad** or **Chord organ**.
+The patch is made once; every module behind the keyboard then exists once per voice, shown as `×6`
+behind its name.
+
+- Delay, Reverb, Scope and Out exist only once and get all voices added up
+- Modules that the keyboard does not reach (an LFO, a drone) exist once and feed every voice. Mixed into a
+  per-voice mixer, a drone therefore gets louder with every voice
+- A new note takes the voice that was released longest ago; if all keys are still held it takes the oldest
+  one (voice stealing). A stolen note comes back when a voice is free and its key is still down
+- A chord needs `gate → ADSR → VCA` in the patch. Without it, voices that play nothing are heard as well
+- More voices add up: turn down the volume of Out if a chord distorts
 
 ## Recording
 **Record** writes down what you hear, up to 10 minutes; press it again (or **Stop**) to save it as a
@@ -152,8 +165,8 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 ## Patches
 - **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
   Acid line, Wind, Drum beat, Echo melody, Little band,
-  Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes, Mino
-  (Play me to Curve organ are played on the keyboard)
+  Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes, Mino, Chord pad, Chord organ
+  (Play me to Curve organ and the two chord samples are played on the keyboard)
 - **Save** and **Load** write and read a patch as a JSON file
 - **Editor** shows the rack as JSON, checks it while you type and applies it
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)
@@ -182,6 +195,8 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 | Noise | All frequencies at once, at random: `white` is bright, `pink` is softer. Used for drums and wind. |
 | Mixer | Adds several signals, each with its own level. |
 | Delay | Repeats a signal after a time: single echoes. |
+| Polyphony | Several notes at once, each played by its own voice. |
+| Voice stealing | A new note takes over a busy voice when none is free. |
 | Reverb | The many dense reflections of a room, which fade out together. |
 | Clock | Gives the beat: one pulse per sixteenth note at the chosen tempo (BPM, beats per minute). |
 | Sequencer | Plays a pattern of notes, one step per clock pulse, as `pitch` and `gate`. |

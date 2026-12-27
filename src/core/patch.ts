@@ -17,9 +17,11 @@ export type Command =
 type Node = {
   id: string;
   type: ModuleType;
-  process: Process;
+  /** One processor per voice; a voice source has only one, which writes all voices. */
+  voices: Process[];
   inputs: Float64Array;
-  outputs: Float64Array;
+  /** The outputs of each voice, their number is the width of the module. */
+  outputs: Float64Array[];
   params: Float64Array;
   targets: Float64Array;
   data: Int8Array;
@@ -53,7 +55,7 @@ export class Patch {
       case "set": this.set(command.target, command.value); break;
       case "step": this.setStep(command.id, command.step, command.value); break;
       case "formula": this.setText(command.id, command.text); break;
-      case "note": this.node(command.id).process.note?.(command.note, command.on); break;
+      case "note": this.node(command.id).voices[0].note?.(command.note, command.on); break;
     }
   }
 
@@ -65,9 +67,9 @@ export class Patch {
     this.nodes.set(id, {
       id,
       type,
-      process: type.create(this.sampleRate),
+      voices: [type.create(this.sampleRate)],
       inputs: new Float64Array(type.inputs.length),
-      outputs: new Float64Array(type.outputs.length),
+      outputs: [new Float64Array(type.outputs.length)],
       params,
       targets: params.slice(),
       data: Int8Array.from(type.data?.values ?? []),
@@ -106,6 +108,7 @@ export class Patch {
     const spec = node.type.params[index];
     node.targets[index] = clamp(spec.integer ? Math.round(value) : value, spec.min, spec.max);
     if (!spec.smooth) node.params[index] = node.targets[index];
+    if (node.type.poly === "source" && spec.name === "voices") this.spread();
   }
 
   private setStep(id: string, step: number, value: number): void {
@@ -117,8 +120,8 @@ export class Patch {
 
   private setText(id: string, text: string): void {
     const node = this.node(id);
-    if (!node.process.load) throw new Error(`"${id}" has no formula`);
-    node.process.load(text); // throws before anything is kept
+    if (!node.voices[0].load) throw new Error(`"${id}" has no formula`);
+    for (const voice of node.voices) voice.load!(text); // the first one throws before anything is kept
     node.text = text;
   }
 
@@ -152,6 +155,44 @@ export class Patch {
     this.nodes.forEach(visit);
     this.order = order;
     this.speakers = order.filter((n) => n.type.type === "out");
+    this.spread();
+  }
+
+  /**
+   * Polyphony: the patch is made once, every module behind a keyboard exists once per voice.
+   * Effects and outputs ("sum") get all voices added up.
+   */
+  private spread(): void {
+    const widths = new Map<Node, number>();
+    const width = (node: Node) => widths.get(node) ?? 1;
+    for (const node of this.order) {
+      if (node.type.poly === "source") widths.set(node, node.targets[node.type.params.findIndex((p) => p.name === "voices")]);
+    }
+    // widths only grow, so this also ends with feedback loops
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const node of this.order) {
+        if (node.type.poly) continue;
+        const wide = Math.max(1, ...node.cables.map((c) => (c ? width(c.node) : 1)));
+        if (wide > width(node)) {
+          widths.set(node, wide);
+          changed = true;
+        }
+      }
+    }
+    for (const node of this.order) {
+      const n = width(node);
+      node.voices[0].setVoices?.(n);
+      node.outputs.length = Math.min(node.outputs.length, n);
+      while (node.outputs.length < n) node.outputs.push(new Float64Array(node.type.outputs.length));
+      if (node.type.poly === "source") continue;
+      node.voices.length = Math.min(node.voices.length, n);
+      while (node.voices.length < n) {
+        const voice = node.type.create(this.sampleRate);
+        if (node.text !== undefined) voice.load!(node.text);
+        node.voices.push(voice);
+      }
+    }
   }
 
   /** Computes one sample and returns the speaker signal in volts. */
@@ -159,18 +200,35 @@ export class Patch {
     const order = this.order;
     for (let n = 0; n < order.length; n++) {
       const node = order[n];
-      for (let i = 0; i < node.cables.length; i++) {
-        const cable = node.cables[i];
-        node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;
-      }
-      const { params, targets } = node;
+      const { params, targets, inputs, outputs, voices, cables, peaks } = node;
       for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;
-      node.process(node.inputs, params, node.outputs, node.data);
-      const { outputs, peaks } = node;
-      for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));
+      const spread = voices[0].spread;
+      if (spread) spread(params, outputs);
+      else {
+        const width = outputs.length;
+        for (let v = 0; v < width; v++) {
+          for (let i = 0; i < cables.length; i++) {
+            const cable = cables[i];
+            let value = 0;
+            if (cable) {
+              const from = cable.node.outputs;
+              // one voice feeds all; a module with one instance adds all voices up
+              if (from.length === 1) value = from[0][cable.output];
+              else if (width === 1) for (let s = 0; s < from.length; s++) value += from[s][cable.output];
+              else if (v < from.length) value = from[v][cable.output];
+            }
+            inputs[i] = value;
+          }
+          voices[v](inputs, params, outputs[v], node.data);
+        }
+      }
+      for (let v = 0; v < outputs.length; v++) {
+        const out = outputs[v];
+        for (let o = 0; o < out.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(out[o]));
+      }
     }
     let sum = 0;
-    for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];
+    for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0][0];
     // several outputs add up, the speakers still get at most ±5 V
     return Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, sum));
   }
@@ -189,7 +247,7 @@ export class Patch {
   readScopes(): Record<string, Float32Array> {
     const frames: Record<string, Float32Array> = {};
     for (const node of this.nodes.values()) {
-      const frame = node.process.take?.();
+      const frame = node.voices[0].take?.();
       if (frame) frames[node.id] = frame;
     }
     return frames;
@@ -206,13 +264,13 @@ export class Patch {
   readPositions(): Record<string, number> {
     const positions: Record<string, number> = {};
     for (const node of this.nodes.values()) {
-      if (node.process.position) positions[node.id] = node.process.position();
+      if (node.voices[0].position) positions[node.id] = node.voices[0].position();
     }
     return positions;
   }
 
-  modules(): { id: string; type: ModuleType; values: number[]; data: number[]; text?: string }[] {
-    return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data], text: n.text }));
+  modules(): { id: string; type: ModuleType; values: number[]; data: number[]; text?: string; voices: number }[] {
+    return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data], text: n.text, voices: n.outputs.length }));
   }
 
   /** All cables as [from, to], for display and later for files. */

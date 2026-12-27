@@ -22,7 +22,7 @@ const scope = (time: number): FileModule => ({ id: "scope1", type: "scope", knob
 const out = (id: string, volume: number): FileModule => ({ id, type: "out", knobs: { volume } });
 const lfo = (rate: number, level: number): FileModule => ({ id: "lfo1", type: "lfo", knobs: { rate, level } });
 const noise: FileModule = { id: "noise1", type: "noise" };
-const keys: FileModule = { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.02 } };
+const keys: FileModule = { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.02, voices: 1 } };
 const vcf = (cutoff: number, res: number, depth: number): FileModule => ({ id: "vcf1", type: "vcf", knobs: { cutoff, res, depth } });
 const mixer = (level1: number, level2: number, level3: number, level4: number): FileModule => ({
   id: "mixer1",
@@ -269,7 +269,7 @@ export const samples: Sample[] = [
     ]),
   sample("lead", "Solo lead",
     [
-      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.09 } },
+      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.09, voices: 1 } },
       adsr("adsr1", 0.01, 0.2, 0.8, 0.25),
       vco("vco1", 261.6), // C4
       vcf(1800, 0.45, 0.25),
@@ -293,7 +293,7 @@ export const samples: Sample[] = [
     ]),
   sample("keybass", "Key bass",
     [
-      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0 } },
+      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0, voices: 1 } },
       adsr("adsr1", 0.002, 0.18, 0.35, 0.08),
       vco("vco1", 65.41), // C2
       vcf(180, 0.5, 0.7),
@@ -313,7 +313,7 @@ export const samples: Sample[] = [
     ]),
   sample("pad", "Soft pad",
     [
-      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.15 } },
+      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.15, voices: 1 } },
       adsr("adsr1", 0.6, 1, 0.8, 2.5),
       vco("vco1", 130.8),
       vco("vco2", 131.6), // slightly out of tune, so that the two beat against each other
@@ -339,7 +339,7 @@ export const samples: Sample[] = [
     ]),
   sample("organ", "Curve organ",
     [
-      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0 } },
+      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0, voices: 1 } },
       { id: "curve1", type: "curve", formula: "sin(x)+sin(2x)/a+sin(3x)/b", knobs: { freq: 261.6, length: 0.5, a: 2, b: 3, c: 0, d: 0 } },
       { id: "curve2", type: "curve", formula: "x*e^(-a*x)", knobs: { freq: 220, length: 1.5, a: 2, b: 1, c: 0, d: 0 } },
       vca("vca1", 0, 1),
@@ -420,5 +420,54 @@ export const samples: Sample[] = [
       ["mixer2.out", "reverb1.in"],
       ["reverb1.out", "scope1.in"],
       ["reverb1.out", "out1.in"],
+    ]),
+  // one patch, played with several voices: hold chords
+  sample("chords", "Chord pad",
+    [
+      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0, voices: 6 } },
+      vco("vco1", 261.6),
+      vco("vco2", 262.8),
+      mixer(0.5, 0.5, 0, 0),
+      vcf(1800, 0.2, 0.35),
+      adsr("adsr1", 0.25, 0.6, 0.7, 1.2),
+      vca("vca1", 0, 1),
+      reverb(0.85, 0.4, 0.35),
+      scope(10),
+      out("out1", 0.18),
+    ],
+    [
+      ["keys1.pitch", "vco1.pitch"],
+      ["keys1.pitch", "vco2.pitch"],
+      ["keys1.gate", "adsr1.gate"],
+      ["vco1.saw", "mixer1.in1"],
+      ["vco2.saw", "mixer1.in2"],
+      ["mixer1.out", "vcf1.in"],
+      ["adsr1.env", "vcf1.cutoff"],
+      ["vcf1.low", "vca1.in"],
+      ["adsr1.env", "vca1.cv"],
+      ["vca1.out", "reverb1.in"],
+      ["reverb1.out", "out1.in"],
+      ["reverb1.out", "scope1.in"],
+    ]),
+  sample("chordorgan", "Chord organ",
+    [
+      { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0, voices: 8 } },
+      { id: "curve1", type: "curve", formula: "sin(x)+sin(2x)/a+sin(3x)/b", knobs: { freq: 261.6, length: 0.5, a: 2, b: 3, c: 0, d: 0 } },
+      adsr("adsr1", 0.01, 0.1, 0.9, 0.15),
+      vca("vca1", 0, 1),
+      delay(0.28, 0.25, 0.2),
+      reverb(0.6, 0.5, 0.2),
+      scope(10),
+      out("out1", 0.16),
+    ],
+    [
+      ["keys1.pitch", "curve1.pitch"],
+      ["keys1.gate", "adsr1.gate"],
+      ["curve1.wave", "vca1.in"],
+      ["adsr1.env", "vca1.cv"],
+      ["vca1.out", "delay1.in"],
+      ["delay1.out", "reverb1.in"],
+      ["reverb1.out", "out1.in"],
+      ["reverb1.out", "scope1.in"],
     ]),
 ];

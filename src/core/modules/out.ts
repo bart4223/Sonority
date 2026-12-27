@@ -9,6 +9,7 @@ export const out: ModuleType = {
     { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },
     { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true },
   ],
+  poly: "sum",
   create() {
     return (inputs, params, outputs) => {
       outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);
