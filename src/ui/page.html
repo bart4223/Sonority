@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sonority</title>
-<meta name="claude:search" content="Sonority is a small modular synthesizer in the style of a Eurorack. Patch oscillators, amplifier, scope and output with cables, turn the knobs and watch the signal.">
+<meta name="claude:search" content="Sonority is a small modular synthesizer in the style of a Eurorack. Draw notes into a step sequencer, patch clock, envelope, oscillator and amplifier with cables and turn the knobs.">
 <style>
   :root { color-scheme: light dark; --bg:#d9d9de; --rack:#b9b9c1; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0;
     --screen:#fff; --grid:#d4d4da; --trace:#0a66d0; --dot:#fff; --cable0:#d9342b; --cable1:#0a7a3f; --cable2:#c77700; --cable3:#7a3fc4; --cable4:#0a66d0; }
@@ -31,6 +31,15 @@
   .panel.scope { width:262px; }
   canvas { width:100%; aspect-ratio:2; background:var(--screen); border:1px solid var(--line); border-radius:3px; margin-bottom:8px; }
   meter { width:100%; margin:8px 0; }
+  .face { width:72px; height:72px; align-self:center; margin-bottom:8px; }
+  .face circle { fill:var(--screen); stroke:var(--line); stroke-width:3; }
+  .face line { stroke:var(--muted); stroke-width:2; }
+  .face .hand { stroke:var(--accent); stroke-width:4; stroke-linecap:round; }
+  .steps { display:grid; grid-template-columns:repeat(16, 14px); gap:1px; margin-bottom:8px; }
+  .cell { width:14px; height:14px; padding:0; border:0; border-radius:2px; background:var(--screen); }
+  .cell.beat { background:var(--grid); }
+  .cell.now { box-shadow:inset 0 0 0 2px var(--accent); }
+  .cell[aria-pressed=true] { background:var(--trace); }
   .knobs { display:flex; justify-content:center; gap:14px; margin-bottom:10px; }
   .knob { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:52px; }
   .knob span { color:var(--muted); }
@@ -64,6 +73,9 @@
   <button id="power" type="button" aria-pressed="false">Start</button>
   <label><input id="modern" type="checkbox"> Modern look</label>
   <span class="add">Add:
+    <button type="button" data-add="clock">Clock</button>
+    <button type="button" data-add="seq">Sequencer</button>
+    <button type="button" data-add="adsr">ADSR</button>
     <button type="button" data-add="vco">VCO</button>
     <button type="button" data-add="vca">VCA</button>
     <button type="button" data-add="scope">Scope</button>
@@ -74,7 +86,7 @@
   <span id="status" aria-live="polite">Press Start</span>
 </header>
 <main id="rack"></main>
-<p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Move modules by their title, Arrange tidies up. Add modules at the top, remove them with the × in their title. Knobs: drag up and down, Shift for fine, double click to reset.</p>
+<p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Click the sequencer grid to set or clear notes. Move modules by their title, Arrange tidies up. Add modules at the top, remove them with the × in their title. Knobs: drag up and down, Shift for fine, double click to reset.</p>
 <script>/*APP*/</script>
 </body>
 </html>

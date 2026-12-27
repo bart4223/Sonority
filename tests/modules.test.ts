@@ -25,7 +25,7 @@ test("PolyBLEP lowers aliasing of saw and square", () => {
   const saw: number[] = [];
   const square: number[] = [];
   for (let i = 0; i < RATE; i++) {
-    process(inputs, params, outputs);
+    process(inputs, params, outputs, new Int8Array());
     saw.push(outputs[1]);
     square.push(outputs[2]);
   }

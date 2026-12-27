@@ -37,7 +37,7 @@ class SonorityProcessor extends AudioWorkletProcessor {
     for (let c = 1; c < channels.length; c++) channels[c].set(left);
     this.samples += left.length;
     if (this.samples >= sampleRate / 30) {
-      this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes() });
+      this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes(), positions: this.patch.readPositions() });
       this.samples = 0;
     }
     return true;

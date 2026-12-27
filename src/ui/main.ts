@@ -4,6 +4,7 @@ import { createEngine, type Engine } from "./engine.ts";
 import { cableLayer } from "./cables.ts";
 import { knob } from "./knob.ts";
 import { panelLayout } from "./panels.ts";
+import { clockFace, stepGrid } from "./widgets.ts";
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = byId<HTMLButtonElement>("power");
@@ -19,6 +20,8 @@ let busy = false;
 let levels: Record<string, number> = {};
 const screens = new Map<string, { canvas: HTMLCanvasElement; frame: Float32Array | null }>();
 const meters = new Map<string, HTMLMeterElement>();
+/** Clock hands and sequencer cursors, by module name. */
+const followers = new Map<string, (position: number) => void>();
 
 function run(command: Command): void {
   patch.apply(command);
@@ -51,7 +54,7 @@ function jacks(id: string, names: string[], kind: "in" | "out"): HTMLElement {
 
 function buildRack(): void {
   const panels: HTMLElement[] = [];
-  for (const { id, type, values } of patch.modules()) {
+  for (const { id, type, values, data } of patch.modules()) {
     const panel = element("section", `panel ${type.type}`);
     panel.dataset.module = id;
     const title = element("h2", "", id);
@@ -70,6 +73,16 @@ function buildRack(): void {
       screens.set(id, { canvas, frame: null });
       panel.append(canvas);
     }
+    if (type.type === "clock") {
+      const face = clockFace();
+      followers.set(id, face.show);
+      panel.append(face.node);
+    }
+    if (type.type === "seq") {
+      const grid = stepGrid(data, (step, value) => run({ op: "step", id, step, value }));
+      followers.set(id, grid.show);
+      panel.append(grid.node);
+    }
     const knobs = element("div", "knobs");
     type.params.forEach((spec, i) => {
       if (!spec.hidden) knobs.append(knob(spec, values[i], (value) => run({ op: "set", target: `${id}.${spec.name}`, value })));
@@ -83,7 +96,7 @@ function buildRack(): void {
       panel.append(meter);
     }
     panel.append(jacks(id, type.inputs, "in"));
-    if (type.type !== "out") panel.append(jacks(id, type.outputs, "out"));
+    if (type.outputs.length && type.type !== "out") panel.append(jacks(id, type.outputs, "out"));
     panels.push(panel);
   }
   rack.prepend(...panels); // before the cables, so that they stay on top
@@ -94,6 +107,7 @@ function rebuildRack(): void {
   rack.querySelectorAll(".panel").forEach((panel) => panel.remove());
   screens.clear();
   meters.clear();
+  followers.clear();
   buildRack();
 }
 
@@ -120,6 +134,7 @@ function receive(message: FromWorklet): void {
     const screen = screens.get(id);
     if (screen) screen.frame = frame;
   }
+  for (const [id, position] of Object.entries(message.positions)) followers.get(id)?.(position);
   for (const [id, meter] of meters) meter.value = levels[`${id}.speaker`] ?? 0;
 }
 
@@ -162,16 +177,24 @@ button.addEventListener("click", async () => {
   }
 });
 
-// default rack
-for (const [type, id] of [["vco", "vco1"], ["vco", "vco2"], ["vca", "vca1"], ["scope", "scope1"], ["out", "out1"]]) {
-  run({ op: "add", type, id });
+// default rack: plays the sequence as soon as Start is pressed
+for (const type of ["clock", "seq", "adsr", "vco", "vca", "scope", "out"]) {
+  run({ op: "add", type, id: `${type}1` });
 }
-run({ op: "set", target: "vco2.freq", value: 5 });
-run({ op: "set", target: "vca1.gain", value: 0.6 });
-run({ op: "set", target: "vca1.depth", value: 0.4 });
-run({ op: "patch", from: "vco1.sine", to: "vca1.in" });
-run({ op: "patch", from: "vca1.out", to: "out1.in" });
-run({ op: "patch", from: "vca1.out", to: "scope1.in" });
+for (const [target, value] of [["vco1.freq", 110], ["vca1.gain", 0], ["vca1.depth", 1], ["out1.volume", 0.25]] as const) {
+  run({ op: "set", target, value });
+}
+for (const [from, to] of [
+  ["clock1.gate", "seq1.clock"],
+  ["seq1.pitch", "vco1.pitch"],
+  ["seq1.gate", "adsr1.gate"],
+  ["vco1.saw", "vca1.in"],
+  ["adsr1.env", "vca1.cv"],
+  ["vca1.out", "out1.in"],
+  ["vca1.out", "scope1.in"],
+]) {
+  run({ op: "patch", from, to });
+}
 buildRack();
 layout.arrange();
 byId("arrange").addEventListener("click", () => layout.arrange());

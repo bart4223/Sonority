@@ -9,7 +9,8 @@ export type Command =
   | { op: "remove"; id: string }
   | { op: "patch"; from: string; to: string }
   | { op: "unpatch"; to: string }
-  | { op: "set"; target: string; value: number };
+  | { op: "set"; target: string; value: number }
+  | { op: "step"; id: string; step: number; value: number };
 
 type Node = {
   id: string;
@@ -19,6 +20,7 @@ type Node = {
   outputs: Float64Array;
   params: Float64Array;
   targets: Float64Array;
+  data: Int8Array;
   /** Per input: where the cable comes from. */
   cables: ({ node: Node; output: number } | null)[];
   /** Highest absolute value per output since the last readLevels(). */
@@ -46,6 +48,7 @@ export class Patch {
       case "patch": this.connect(command.from, command.to); break;
       case "unpatch": this.disconnect(command.to); break;
       case "set": this.set(command.target, command.value); break;
+      case "step": this.setStep(command.id, command.step, command.value); break;
     }
   }
 
@@ -62,6 +65,7 @@ export class Patch {
       outputs: new Float64Array(type.outputs.length),
       params,
       targets: params.slice(),
+      data: Int8Array.from(type.data?.values ?? []),
       cables: type.inputs.map(() => null),
       peaks: new Float64Array(type.outputs.length),
     });
@@ -96,6 +100,13 @@ export class Patch {
     const spec = node.type.params[index];
     node.targets[index] = clamp(value, spec.min, spec.max);
     if (!spec.smooth) node.params[index] = node.targets[index];
+  }
+
+  private setStep(id: string, step: number, value: number): void {
+    const node = this.node(id);
+    const spec = node.type.data;
+    if (!spec || !Number.isInteger(step) || step < 0 || step >= node.data.length) throw new Error(`No step ${step} in "${id}"`);
+    node.data[step] = Math.round(clamp(value, spec.min, spec.max));
   }
 
   private node(id: string): Node {
@@ -141,7 +152,7 @@ export class Patch {
       }
       const { params, targets } = node;
       for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;
-      node.process(node.inputs, params, node.outputs);
+      node.process(node.inputs, params, node.outputs, node.data);
       const { outputs, peaks } = node;
       for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));
     }
@@ -178,8 +189,17 @@ export class Patch {
     return type + n;
   }
 
-  modules(): { id: string; type: ModuleType; values: number[] }[] {
-    return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets] }));
+  /** Where clocks and sequencers are right now, by module name. */
+  readPositions(): Record<string, number> {
+    const positions: Record<string, number> = {};
+    for (const node of this.nodes.values()) {
+      if (node.process.position) positions[node.id] = node.process.position();
+    }
+    return positions;
+  }
+
+  modules(): { id: string; type: ModuleType; values: number[]; data: number[] }[] {
+    return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data] }));
   }
 
   /** All cables as [from, to], for display and later for files. */
@@ -199,6 +219,7 @@ export class Patch {
     return [
       ...nodes.map((n): Command => ({ op: "add", type: n.type.type, id: n.id })),
       ...this.cables().map(([from, to]): Command => ({ op: "patch", from, to })),
+      ...nodes.flatMap((n) => [...n.data].map((value, step): Command => ({ op: "step", id: n.id, step, value }))),
       ...nodes.flatMap((n) => n.type.params.map((p, i): Command => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] }))),
     ];
   }

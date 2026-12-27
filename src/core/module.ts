@@ -5,9 +5,11 @@ export type ParamSpec = { name: string; min: number; max: number; value: number;
 
 /** Called once per sample. Arrays are indexed in the order of the names in the module type. */
 export type Process = {
-  (inputs: Float64Array, params: Float64Array, outputs: Float64Array): void;
+  (inputs: Float64Array, params: Float64Array, outputs: Float64Array, data: Int8Array): void;
   /** Only for modules that show their signal: the latest frame, once. */
   take?: () => Float32Array | null;
+  /** Only for modules whose progress is shown: clock (0..1 of a bar), sequencer (step). */
+  position?: () => number;
 };
 
 export type ModuleType = {
@@ -15,6 +17,8 @@ export type ModuleType = {
   inputs: string[];
   outputs: string[];
   params: ParamSpec[];
+  /** Only for modules with more than knobs, e.g. the steps of a sequencer. */
+  data?: { values: number[]; min: number; max: number };
   create(sampleRate: number): Process;
 };
 

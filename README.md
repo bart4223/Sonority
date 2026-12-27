@@ -47,6 +47,11 @@ npm run build   # dist/Sonority.html
 - Move modules by their title (or with the arrow keys), **Arrange** tidies up along the signal flow
 - Knobs: drag up and down, Shift for fine, mouse wheel, arrow keys, double click to reset
 
+## Sequencer
+`clock1.gate → seq1.clock`, `seq1.pitch → vco1.pitch`, `seq1.gate → adsr1.gate`, `adsr1.env → vca1.cv`.
+The grid has 16 steps (sixteenth notes) and one note per step. Its rows are two octaves of the minor
+pentatonic scale above the frequency of the VCO.
+
 ## Signal model
 - One signal type: audio, CV and gate are all numbers per sample, so anything can be patched anywhere
 - Internal scale in volts, like Eurorack: audio about ±5 V, gate 0/5 V, pitch 1 V/octave
@@ -80,6 +85,8 @@ The same commands describe what the buttons and cables do.
 | Scope | Oscilloscope module: draws the signal at `in`. `time` sets how much time one screen shows. |
 | Out | Output module: the way to the speakers. Takes a signal at `in`, sets the volume and limits it to ±5 V. |
 | LFO | Low Frequency Oscillator: a very slow oscillator that modulates other modules, e.g. for tremolo. |
+| Clock | Gives the beat: one pulse per sixteenth note at the chosen tempo (BPM, beats per minute). |
+| Sequencer | Plays a pattern of notes, one step per clock pulse, as `pitch` and `gate`. |
 | CV | Control Voltage: a signal that controls a module instead of being heard. |
 | Gate | A signal that is either on or off, e.g. "a key is held". |
 | ADSR | Attack, Decay, Sustain, Release: the four stages of an envelope, the loudness curve of a note. |

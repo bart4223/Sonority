@@ -3,6 +3,8 @@ import type { ParamSpec } from "../core/module.ts";
 
 function format(spec: ParamSpec, value: number): string {
   if (spec.name === "time") return `${value.toFixed(value < 10 ? 1 : 0)} ms`;
+  if (spec.unit === "BPM") return `${Math.round(value)} BPM`;
+  if (spec.unit === "s") return value < 1 ? `${Math.round(value * 1000)} ms` : `${value.toFixed(1)} s`;
   if (spec.unit === "Hz") return `${value.toFixed(value < 100 ? 1 : 0)} Hz`;
   return `${Math.round(value * 100)} %`;
 }

@@ -36,11 +36,11 @@ Question: does patching feel good?
 - [x] Add and remove modules
 - [x] Free positioning of the panels, Arrange button (order follows the signal flow)
 
-## Phase 4 – Make it move
+## Phase 4 – Make it move  (delivered, waiting for test)
 Question: can it play a sequence on its own?
-- [ ] Clock module (idea: borrowed from Clocks)
-- [ ] Step sequencer (idea: a pixel grid borrowed from Grids)
-- [ ] ADSR envelope
+- [x] Clock module (idea: borrowed from Clocks)
+- [x] Step sequencer (idea: a pixel grid borrowed from Grids)
+- [x] ADSR envelope
 
 ## Phase 5 – Console
 - [ ] Command table as single source (console, help, autocomplete, suggestion)
