@@ -29,6 +29,10 @@ export async function saveText(filename: string, data: string): Promise<string> 
   return offer(await downloads(), filename, data, "application/json");
 }
 
+export async function saveMp3(name: string, mp3: Uint8Array): Promise<string> {
+  return offer(await downloads(), `${name}.mp3`, mp3, "audio/mpeg");
+}
+
 /** The artifact does not hand out ".wav" files, there the recording comes in a ZIP. */
 export async function saveRecording(name: string, wav: Uint8Array): Promise<string> {
   const target = await downloads();

@@ -44,9 +44,14 @@ behind its name.
 - More voices add up: turn down the volume of Out if a chord distorts
 
 ### Recording
-**Record** writes down what you hear, up to 10 minutes; press it again (or **Stop**) to save it as a
-16 bit mono WAV file. In the artifact the file comes inside a ZIP. If you decline the download,
-**Save recording** offers it again. Console: `record [on|off]`, `midi`.
+**Record** writes down what you hear, up to 10 minutes; press it again (or **Stop**) to save it.
+The list next to it chooses the format:
+
+- **WAV:** 16 bit mono, without loss. In the artifact the file comes inside a ZIP.
+- **MP3:** 128 kbit/s mono, much smaller. Encoded with [lamejs](https://github.com/gideonstele/lamejs) (LGPL-3.0).
+
+If you decline the download, **Save recording** offers it again, also in the other format.
+Console: `record [on|off|wav|mp3]`, `midi`.
 
 ## Patching
 - Drag from jack to jack, or click one and then the other (keyboard: Enter on both)

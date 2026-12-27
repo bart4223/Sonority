@@ -5,12 +5,13 @@ import { drawIcon } from "./icon.ts";
 import { cableLayer } from "./cables.ts";
 import { consoleView } from "./console.ts";
 import { patchEditor } from "./editor.ts";
-import { saveRecording, saveText } from "./files.ts";
+import { saveMp3, saveRecording, saveText } from "./files.ts";
 import { piano } from "./piano.ts";
 import { curveView } from "./curveview.ts";
 import { FACTORS } from "../core/curve.ts";
 import { createPlayer, KEY_NOTES, midiNote, OCTAVE_KEYS } from "../core/player.ts";
 import { encodeWav } from "../core/wav.ts";
+import { encodeMp3 } from "../core/mp3.ts";
 import { checkPatch, stringify, toCommands, toFile, type PatchFile } from "../core/patchfile.ts";
 import { samples } from "../core/samples.ts";
 import type { DarkMode } from "../core/console.ts";
@@ -331,7 +332,25 @@ let tape: Float32Array[] | null = null;
 let taped: (() => void) | null = null;
 let limit = 0;
 /** The last recording, kept until it is saved. */
-let take: { name: string; wav: Uint8Array } | null = null;
+let take: { name: string; pieces: Float32Array[]; rate: number } | null = null;
+let saving = false;
+
+// The format is read when a recording is saved, so it can still be changed afterwards.
+const format = byId<HTMLSelectElement>("record-format");
+try {
+  if (localStorage.getItem("sonority.format") === "mp3") format.value = "mp3";
+} catch {}
+function setFormat(value: "wav" | "mp3"): string {
+  format.value = value;
+  try {
+    localStorage.setItem("sonority.format", value);
+  } catch {}
+  return `Recordings are saved as ${value.toUpperCase()}`;
+}
+format.addEventListener("change", () => {
+  format.blur();
+  setFormat(format.value as "wav" | "mp3");
+});
 
 const fileName = () => patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch";
 
@@ -354,12 +373,19 @@ async function startRecording(): Promise<string> {
 
 async function saveTake(): Promise<string> {
   if (!take) return "Nothing recorded";
+  if (saving) return "Saving";
+  saving = true;
+  const { name, pieces, rate } = take;
   let result: string;
   try {
-    result = await saveRecording(take.name, take.wav);
+    if (format.value === "mp3") {
+      status("Making the MP3…");
+      result = await saveMp3(name, await encodeMp3(pieces, rate, () => new Promise((done) => setTimeout(done))));
+    } else result = await saveRecording(name, encodeWav(pieces, rate));
   } catch (error) {
     result = (error as Error).message;
   }
+  saving = false;
   keepButton.hidden = result.startsWith("Saved");
   status(result);
   return result;
@@ -376,7 +402,7 @@ async function stopRecording(): Promise<string> {
   tape = taped = null;
   showRecording(false);
   if (!pieces.length) return "Nothing recorded";
-  take = { name: fileName(), wav: encodeWav(pieces, engine.context.sampleRate) };
+  take = { name: fileName(), pieces, rate: engine.context.sampleRate };
   // not awaited: the question to save must not hold up Stop
   void saveTake();
   return "Recording finished";
@@ -479,6 +505,7 @@ const terminal = consoleView(shell, {
   play,
   dark: (mode) => setDark(mode),
   record,
+  format: setFormat,
   midi: connectMidi,
   save,
   load: () => picker.click(),

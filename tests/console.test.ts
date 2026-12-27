@@ -21,6 +21,7 @@ function rig() {
     },
     edit: () => void log.push("edit"),
     record: (on) => `record ${on}`,
+    format: (format) => `format ${format}`,
     midi: () => "no keyboard",
     dark: (mode) => {
       log.push(`dark ${mode}`);

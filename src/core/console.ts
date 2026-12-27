@@ -27,6 +27,7 @@ export type Host = {
   edit(): void;
   /** Without a value: the other of on and off. Returns what happened. */
   record(on?: boolean): Promise<string> | string;
+  format(format: "wav" | "mp3"): string;
   midi(): Promise<string> | string;
 };
 
@@ -201,9 +202,10 @@ export const commands: Entry[] = [
     },
   },
   {
-    name: "record", args: ["switch"], required: 0, usage: "record [on|off]", help: "Record the sound as a WAV file",
+    name: "record", args: ["switch"], required: 0, usage: "record [on|off|wav|mp3]", help: "Record the sound, saved as WAV or MP3",
     async run([to], host) {
-      if (to !== undefined && to !== "on" && to !== "off") throw new Error(`Recording is on or off`);
+      if (to === "wav" || to === "mp3") return [host.format(to)];
+      if (to !== undefined && to !== "on" && to !== "off") throw new Error(`Recording is on, off, wav or mp3`);
       return [await host.record(to === undefined ? undefined : to === "on")];
     },
   },
@@ -262,7 +264,7 @@ function candidatesFor(kind: Kind, patch: Patch): string[] {
     case "mode": return ["packed", "even"];
     case "dark": return DARK_MODES;
     case "sample": return samples.map((s) => s.id);
-    case "switch": return ["on", "off"];
+    case "switch": return ["on", "off", "wav", "mp3"];
     case "command": return commands.map((c) => c.name);
     default: return []; // names and numbers are up to the user
   }

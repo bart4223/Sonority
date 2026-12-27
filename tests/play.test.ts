@@ -101,5 +101,7 @@ test("record and midi reach the app", async () => {
   assert.deepEqual((await execute("record on", host)).lines, ["record true"]);
   assert.deepEqual((await execute("record", host)).lines, ["record undefined"]);
   assert.equal((await execute("record maybe", host)).ok, false);
+  const chosen = { format: (f: string) => `format ${f}` } as never;
+  assert.deepEqual((await execute("record mp3", chosen)).lines, ["format mp3"]);
   assert.deepEqual((await execute("midi", host)).lines, ["midi asked"]);
 });
