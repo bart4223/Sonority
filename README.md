@@ -36,7 +36,7 @@ g.bezierCurveTo(a.x, a.y + sag, b.x, b.y + sag, b.x, b.y);
 npm install
 npm test        # core tests
 npm run check   # type check
-npm run build   # dist/Sonority.html and dist/worklet.js
+npm run build   # dist/Sonority.html
 ```
 
 ## Signal model
@@ -48,7 +48,7 @@ npm run build   # dist/Sonority.html and dist/worklet.js
 ## Architecture
 ```
 src/core      modules, patch graph, DSP, patch files (no DOM, no Web Audio, tested with node:test)
-src/worklet   AudioWorklet: runs the whole patch graph in one processor
+src/worklets  AudioWorklet: runs the whole patch graph in one processor
 src/ui        rack, panels, cables, console
 dist/Sonority.html   single file built with esbuild
 ```

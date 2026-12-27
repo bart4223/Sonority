@@ -10,17 +10,18 @@ Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 ## Phase 1 – First sound (spike)  (done)
 Question: does an AudioWorklet run in the artifact and in the Mac app?
 - [x] Start/stop button, sine tone, frequency and volume, level meter
-- [x] Worklet code embedded in the single HTML file (fallbacks: data URL, `worklet.js`)
+- [x] Worklet code embedded in the single HTML file
 - [x] Test in browser, artifact and Mac app: clean tone, worklet loads via blob URL
 - Done when: a clean tone plays in all three. If not: decide on another audio route first.
 
-## Phase 2 – Core
+## Phase 2 – Core  (delivered, waiting for test)
 Question: does the module model hold up?
-- [ ] Remove the loading fallbacks (data URL, `worklet.js`), blob URL is enough
-- [ ] Module definition (inputs, outputs, parameters, process)
-- [ ] Patch graph with processing order and one-sample feedback
-- [ ] VCO (sine, saw, square with PolyBLEP), VCA, Output
-- [ ] Tests, including offline rendering of a patch
+- [x] Remove the loading fallbacks (data URL, `worklet.js`), blob URL is enough
+- [x] Module definition (inputs, outputs, parameters, process)
+- [x] Patch graph with processing order and one-sample feedback
+- [x] VCO (sine, saw, square with PolyBLEP), VCA, Output
+- [x] Tests, including offline rendering of a patch
+- [x] Fixed demo patch in the UI: wave selector, tremolo by a second VCO, list of cables
 
 ## Phase 3 – Rack and cables
 Question: does patching feel good?

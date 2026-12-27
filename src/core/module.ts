@@ -1,0 +1,22 @@
+// What a module is: named inputs, outputs and parameters, plus a per-sample process function.
+// All signals are volts.
+
+export type ParamSpec = { name: string; min: number; max: number; value: number; smooth?: boolean };
+
+/** Called once per sample. Arrays are indexed in the order of the names in the module type. */
+export type Process = (inputs: Float64Array, params: Float64Array, outputs: Float64Array) => void;
+
+export type ModuleType = {
+  type: string;
+  inputs: string[];
+  outputs: string[];
+  params: ParamSpec[];
+  create(sampleRate: number): Process;
+};
+
+/** Audio signals swing about ±5 V, like in a Eurorack. */
+export const AUDIO_VOLTS = 5;
+
+export function clamp(value: number, min: number, max: number): number {
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
+}

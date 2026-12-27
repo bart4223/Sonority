@@ -1,33 +1,55 @@
-import { AUDIO_VOLTS, freqToSlider, sliderToFreq } from "../core/tone.ts";
-import type { FromWorklet, ToWorklet } from "../core/messages.ts";
-import { loadWorklet } from "./load.ts";
+import { AUDIO_VOLTS } from "../core/module.ts";
+import { Patch, type Command } from "../core/patch.ts";
+import { freqToSlider, sliderToFreq } from "../core/scale.ts";
+import type { FromWorklet } from "../core/messages.ts";
+
+declare const WORKLET_SOURCE: string;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = byId<HTMLButtonElement>("power");
+const wave = byId<HTMLSelectElement>("wave");
 const freq = byId<HTMLInputElement>("freq");
 const volume = byId<HTMLInputElement>("volume");
+const tremolo = byId<HTMLInputElement>("tremolo");
+const rate = byId<HTMLInputElement>("speed");
 const meter = byId<HTMLMeterElement>("meter");
 
+/** Mirror of the patch in the worklet, for display and to fill a new engine. */
+const patch = new Patch(48000);
 let context: AudioContext | null = null;
 let node: AudioWorkletNode | null = null;
 let playing = false;
 let busy = false;
 
-function send(message: ToWorklet): void {
-  node?.port.postMessage(message);
+function run(command: Command): void {
+  patch.apply(command);
+  node?.port.postMessage(command);
 }
+
+const set = (target: string, value: number) => run({ op: "set", target, value });
 
 function show(id: string, text: string): void {
   byId(id).textContent = text;
 }
 
-function sendControls(): void {
+function updateControls(): void {
   const hz = sliderToFreq(Number(freq.value));
-  const level = Number(volume.value);
   show("freqValue", `${hz.toFixed(hz < 100 ? 1 : 0)} Hz`);
-  show("volumeValue", `${Math.round(level * 100)} %`);
-  send({ type: "freq", value: hz });
-  send({ type: "volume", value: level });
+  show("volumeValue", `${Math.round(Number(volume.value) * 100)} %`);
+  show("speedValue", `${Number(rate.value).toFixed(1)} Hz`);
+  set("vco1.freq", hz);
+  set("vco2.freq", Number(rate.value));
+  set("out1.volume", Number(volume.value));
+}
+
+function updateCables(): void {
+  run({ op: "patch", from: `vco1.${wave.value}`, to: "vca1.in" });
+  if (tremolo.checked) run({ op: "patch", from: "vco2.sine", to: "vca1.cv" });
+  else run({ op: "unpatch", to: "vca1.cv" });
+  // the LFO swings ±5 V: 0.6 ± 0.4 keeps the whole swing audible without clipping the gain
+  set("vca1.gain", tremolo.checked ? 0.6 : 1);
+  set("vca1.depth", 0.4);
+  show("cables", patch.cables().map(([from, to]) => `${from} → ${to}`).join("\n"));
 }
 
 /** Must run inside a click, otherwise the browser keeps the audio context suspended. */
@@ -35,20 +57,23 @@ async function createEngine(): Promise<void> {
   const created = new AudioContext();
   try {
     const resumed = created.resume();
-    const { route, failed } = await loadWorklet(created);
+    const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: "text/javascript" }));
+    await created.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
     await resumed;
     node = new AudioWorkletNode(created, "sonority", { numberOfInputs: 0, outputChannelCount: [2] });
     node.port.onmessage = (event: MessageEvent<FromWorklet>) => {
-      meter.value = event.data.volts;
-      show("peak", `${event.data.volts.toFixed(2)} V`);
+      const m = event.data;
+      if (m.type === "error") return show("status", m.message);
+      meter.value = m.volts;
+      show("peak", `${m.volts.toFixed(2)} V`);
     };
     node.onprocessorerror = () => show("status", "The worklet stopped with an error.");
+    for (const command of patch.commands()) node.port.postMessage(command);
     node.connect(created.destination);
     context = created;
-    show("route", route);
-    show("failed", failed.join("\n"));
-    show("rate", `${created.sampleRate} Hz`);
   } catch (error) {
+    node = null;
     await created.close();
     throw error;
   }
@@ -61,8 +86,7 @@ button.addEventListener("click", async () => {
     if (!context) await createEngine();
     await context!.resume();
     playing = !playing;
-    sendControls();
-    send({ type: "gate", on: playing });
+    set("out1.on", playing ? 1 : 0);
     button.textContent = playing ? "Stop" : "Start";
     button.setAttribute("aria-pressed", String(playing));
     show("status", playing ? "Playing" : "Stopped");
@@ -73,11 +97,16 @@ button.addEventListener("click", async () => {
   }
 });
 
-freq.addEventListener("input", sendControls);
-volume.addEventListener("input", sendControls);
+for (const [type, id] of [["vco", "vco1"], ["vco", "vco2"], ["vca", "vca1"], ["out", "out1"]]) {
+  run({ op: "add", type, id });
+}
+run({ op: "patch", from: "vca1.out", to: "out1.in" });
 freq.value = String(freqToSlider(220));
 meter.max = AUDIO_VOLTS;
-sendControls();
+updateControls();
+updateCables();
+for (const input of [freq, volume, rate]) input.addEventListener("input", updateControls);
+for (const input of [wave, tremolo]) input.addEventListener("change", updateCables);
 
 // Desktop app: offer to install, only where the capability exists.
 type Desktop = { install?: { state(): Promise<string>; request(): Promise<unknown> } };
