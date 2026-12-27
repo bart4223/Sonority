@@ -14,12 +14,17 @@ export type Host = {
   remove(id: string): void;
   play(on: boolean): Promise<void> | void;
   arrange(mode?: "packed" | "even"): void;
+  /** Without a mode: the other of light and dark. Returns what is set now. */
+  dark(mode?: DarkMode): string;
 };
+
+export type DarkMode = "on" | "off" | "auto";
+const DARK_MODES: string[] = ["on", "off", "auto"];
 
 export type Reply = { ok: boolean; lines: string[]; clear?: boolean };
 
 /** What an argument can be, decides what is offered for completion. */
-type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "step" | "note" | "mode" | "command";
+type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "step" | "note" | "mode" | "dark" | "command";
 
 type Entry = {
   name: string;
@@ -153,6 +158,14 @@ export const commands: Entry[] = [
     },
   },
   {
+    name: "application.dark", args: ["dark"], required: 0, usage: "application.dark [on|off|auto]", help: "Switch dark mode, auto follows the system",
+    run([mode], host) {
+      const wanted = mode?.toLowerCase();
+      if (wanted !== undefined && !DARK_MODES.includes(wanted)) throw new Error(`Dark mode is on, off or auto`);
+      return [`Dark mode: ${host.dark(wanted as DarkMode | undefined)}`];
+    },
+  },
+  {
     name: "help", args: ["command"], required: 0, usage: "help [command]", help: "Show this help",
     run([name]) {
       if (name) {
@@ -167,7 +180,7 @@ export const commands: Entry[] = [
 ];
 
 function lookup(name: string): Entry {
-  const entry = commands.find((c) => c.name === name);
+  const entry = commands.find((c) => c.name === name.toLowerCase());
   if (!entry) throw new Error(`Unknown command "${name}"${meant(name, commands.map((c) => c.name))}`);
   return entry;
 }
@@ -180,7 +193,7 @@ export async function execute(line: string, host: Host): Promise<Reply> {
   try {
     const entry = lookup(name);
     if (args.length < entry.required || args.length > entry.args.length) throw new Error(`Usage: ${entry.usage}`);
-    return { ok: true, lines: await entry.run(args, host), clear: name === "clear" };
+    return { ok: true, lines: await entry.run(args, host), clear: entry.name === "clear" };
   } catch (error) {
     return { ok: false, lines: [error instanceof Error ? error.message : String(error)] };
   }
@@ -200,6 +213,7 @@ function candidatesFor(kind: Kind, patch: Patch): string[] {
     case "param": return all.flatMap((m) => m.type.params.filter((p) => !p.hidden).map((p) => `${m.id}.${p.name}`));
     case "seq": return all.filter((m) => m.type.data).map((m) => m.id);
     case "mode": return ["packed", "even"];
+    case "dark": return DARK_MODES;
     case "command": return commands.map((c) => c.name);
     default: return []; // names and numbers are up to the user
   }
@@ -210,9 +224,9 @@ export function complete(line: string, patch: Patch): { head: string; candidates
   const word = /\S*$/.exec(line)![0];
   const head = line.slice(0, line.length - word.length);
   const [name, ...before] = words(head);
-  const entry = commands.find((c) => c.name === name);
+  const entry = commands.find((c) => c.name === name?.toLowerCase());
   const kind = name === undefined ? "command" : entry?.args[before.length];
-  const candidates = kind ? candidatesFor(kind, patch).filter((c) => c.startsWith(word)) : [];
+  const candidates = kind ? candidatesFor(kind, patch).filter((c) => (kind === "command" ? c.startsWith(word.toLowerCase()) : c.startsWith(word))) : [];
   const more = name === undefined ? (commands.find((c) => c.name === candidates[0])?.args.length ?? 0) > 0 : before.length + 1 < (entry?.args.length ?? 0);
   return { head, candidates, more };
 }

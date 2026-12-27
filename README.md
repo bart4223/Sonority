@@ -84,6 +84,7 @@ set out1.volume 20%
 step seq1 3 -
 list
 ```
+`application.dark on|off|auto` switches dark mode (also the **Dark** checkbox), `auto` follows the system.
 `help` shows all commands. Tab completes, → takes the grey suggestion, ↑ and ↓ repeat earlier lines.
 One table in `src/core/console.ts` is the source for running, help, completion and suggestions.
 

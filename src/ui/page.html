@@ -6,10 +6,10 @@
 <title>Sonority</title>
 <meta name="claude:search" content="Sonority is a small modular synthesizer in the style of a Eurorack. Draw notes into a step sequencer, patch clock, envelope, oscillator and amplifier with cables and turn the knobs.">
 <style>
-  :root { color-scheme: light dark; --bg:#d9d9de; --rack:#b9b9c1; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0;
+  :root { color-scheme: light; --bg:#d9d9de; --rack:#b9b9c1; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0;
     --screen:#fff; --grid:#d4d4da; --trace:#0a66d0; --dot:#fff; --cable0:#d9342b; --cable1:#0a7a3f; --cable2:#c77700; --cable3:#7a3fc4; --cable4:#0a66d0; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#121214; --rack:#1c1c1f; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#55555d; --accent:#5aa9ff;
-    --screen:#0d1410; --grid:#26382c; --trace:#6ee7a0; --dot:#fff; --cable0:#ff6b60; --cable1:#4cd187; --cable2:#ffb02e; --cable3:#b78cff; --cable4:#5aa9ff; } }
+  :root.dark { color-scheme:dark; --bg:#121214; --rack:#1c1c1f; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#55555d; --accent:#5aa9ff;
+    --screen:#0d1410; --grid:#26382c; --trace:#6ee7a0; --dot:#fff; --cable0:#ff6b60; --cable1:#4cd187; --cable2:#ffb02e; --cable3:#b78cff; --cable4:#5aa9ff; }
   body { margin:0; padding:16px; background:var(--bg); color:var(--ink); font:13px/1.3 system-ui, sans-serif; }
   header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
   h1 { margin:0; font-size:18px; }
@@ -71,14 +71,14 @@
   #console .ghost { position:absolute; inset:0; white-space:pre; overflow:hidden; color:var(--muted); opacity:.6; }
   #console .ghost span { visibility:hidden; }
   body.modern #console { border-radius:14px; }
-  .hint { color:var(--muted); font-size:12px; }
   body.modern { --bg:#eef0f5; --rack:#dde1ea; --panel:#fff; --line:#cfd4df; }
   body.modern #rack, body.modern .panel, body.modern canvas { border-radius:14px; }
   body.modern .panel { border-color:transparent; box-shadow:0 6px 18px rgb(20 30 60 / .14); }
   body.modern .group { border-radius:999px; background:var(--panel); border-color:transparent; }
   body.modern button, body.modern select { border-radius:999px; }
   body.modern .dial { border-color:transparent; box-shadow:0 2px 8px rgb(0 0 0 / .25), inset 0 0 0 2px var(--line); }
-  @media (prefers-color-scheme: dark) { body.modern { --bg:#0e1017; --rack:#151926; --panel:#202637; --line:#333b52; } body.modern .panel { box-shadow:0 6px 18px rgb(0 0 0 / .45); } }
+  :root.dark body.modern { --bg:#0e1017; --rack:#151926; --panel:#202637; --line:#333b52; }
+  :root.dark body.modern .panel { box-shadow:0 6px 18px rgb(0 0 0 / .45); }
 </style>
 </head>
 <body>
@@ -109,6 +109,7 @@
   <div class="group" role="group" aria-label="View">
     <span class="caption">View</span>
     <button id="console-toggle" type="button" aria-pressed="false" title="Ctrl+K or ⌘K">Console</button>
+    <label><input id="dark" type="checkbox"> Dark</label>
     <label><input id="modern" type="checkbox"> Modern look</label>
   </div>
   <button id="install" type="button" hidden>Install app</button>
@@ -120,7 +121,6 @@
   <div class="line"><span>&gt;</span><div class="field"><div class="ghost" aria-hidden="true"></div>
     <input type="text" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
 </section>
-<p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Click the sequencer grid to set or clear notes. Move modules by their title, Arrange tidies up. Add modules at the top, remove them with the × in their title. Knobs: drag up and down, Shift for fine, double click to reset.</p>
 <script>/*APP*/</script>
 </body>
 </html>

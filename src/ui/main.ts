@@ -4,6 +4,7 @@ import { createEngine, type Engine } from "./engine.ts";
 import { drawIcon } from "./icon.ts";
 import { cableLayer } from "./cables.ts";
 import { consoleView } from "./console.ts";
+import type { DarkMode } from "../core/console.ts";
 import { knob } from "./knob.ts";
 import { panelLayout } from "./panels.ts";
 import { clockFace, stepGrid } from "./widgets.ts";
@@ -13,8 +14,9 @@ const button = byId<HTMLButtonElement>("power");
 const modern = byId<HTMLInputElement>("modern");
 const rack = byId("rack");
 const shell = byId("console");
-const hint = () => document.querySelector<HTMLElement>(".hint")!.offsetHeight + 40 + (shell.hidden ? 0 : shell.offsetHeight + 10);
-const layout = panelLayout(byId("frame"), rack, () => patch.cables(), hint);
+/** Height used under the rack: page margin and, if open, the console. */
+const below = () => 20 + (shell.hidden ? 0 : shell.offsetHeight + 10);
+const layout = panelLayout(byId("frame"), rack, () => patch.cables(), below);
 
 /** Mirror of the patch in the worklet, for display and to fill a new engine. */
 const patch = new Patch(48000);
@@ -287,6 +289,7 @@ const terminal = consoleView(shell, {
   add: (type, id) => addModule(type, id),
   remove: removeModule,
   play,
+  dark: (mode) => setDark(mode),
   arrange(mode) {
     if (mode) {
       spacing.value = mode;
@@ -308,3 +311,27 @@ addEventListener("keydown", (e) => {
     showConsole(shell.hidden === true);
   } else if (e.key === "Escape" && !shell.hidden && shell.contains(e.target as Node)) showConsole(false);
 });
+
+// Dark mode follows the system until it is set by hand.
+const dark = byId<HTMLInputElement>("dark");
+const system = matchMedia("(prefers-color-scheme: dark)");
+let darkMode: DarkMode = "auto";
+try {
+  const kept = localStorage.getItem("sonority.dark");
+  if (kept === "on" || kept === "off") darkMode = kept;
+} catch {}
+function shade(): void {
+  dark.checked = darkMode === "on" || (darkMode === "auto" && system.matches);
+  document.documentElement.classList.toggle("dark", dark.checked);
+}
+function setDark(mode: DarkMode = dark.checked ? "off" : "on"): string {
+  darkMode = mode;
+  shade();
+  try {
+    localStorage.setItem("sonority.dark", mode);
+  } catch {}
+  return mode;
+}
+system.addEventListener("change", shade);
+dark.addEventListener("change", () => setDark(dark.checked ? "on" : "off"));
+shade();

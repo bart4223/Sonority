@@ -13,6 +13,10 @@ function rig() {
     remove: (id) => patch.apply({ op: "remove", id }),
     play: (on) => void log.push(on ? "start" : "stop"),
     arrange: (mode) => void log.push(`arrange ${mode}`),
+    dark: (mode) => {
+      log.push(`dark ${mode}`);
+      return mode ?? "on";
+    },
   };
   return { patch, host, log, run: (line: string) => execute(line, host) };
 }
@@ -80,4 +84,13 @@ test("help knows every command, start, stop and arrange reach the app", async ()
   for (const c of commands) assert.ok(help.includes(c.usage), c.name);
   for (const line of ["start", "stop", "arrange even"]) await run(line);
   assert.deepEqual(log, ["start", "stop", "arrange even"]);
+});
+
+test("dark mode is switched by application.dark, in any case", async () => {
+  const { patch, run, log } = rig();
+  for (const line of ["application.dark on", "Application.Dark Auto", "application.dark"]) assert.equal((await run(line)).ok, true, line);
+  assert.deepEqual(log, ["dark on", "dark auto", "dark undefined"]);
+  assert.equal((await run("application.dark maybe")).ok, false);
+  assert.deepEqual(complete("Appl", patch).candidates, ["application.dark"]);
+  assert.deepEqual(complete("application.dark o", patch).candidates, ["on", "off"]);
 });
