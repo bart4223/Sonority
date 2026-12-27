@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–10 done, 11 open
+# Sonority – ToDo (Bart4223) · Phases 0–11 done
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -74,7 +74,7 @@ Question: can it play a sequence on its own?
 - [x] Voice stealing when all voices are busy
 - [x] Chord samples
 
-## Phase 11 – Wiki (delivered, waiting for test)
+## Phase 11 – Wiki  (done)
 - [x] One short GIF per phase, GitHub wiki
 - [x] Sound clips for the phases you can hear
 - [x] `tools/make_gifs.py` and `tools/make_sounds.ts` kept in the project
