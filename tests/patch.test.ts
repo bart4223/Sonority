@@ -76,7 +76,7 @@ test("commands rebuild the same sound", () => {
 
 test("wrong commands are refused with a message", () => {
   const p = voice();
-  assert.throws(() => p.apply({ op: "add", type: "lfo", id: "x" }), /Unknown module type/);
+  assert.throws(() => p.apply({ op: "add", type: "theremin", id: "x" }), /Unknown module type/);
   assert.throws(() => p.apply({ op: "add", type: "vco", id: "vco1" }), /used name/);
   assert.throws(() => p.apply({ op: "patch", from: "vco1.tri", to: "vca1.in" }), /No output/);
   assert.throws(() => p.apply({ op: "set", target: "vco9.freq", value: 1 }), /No module/);

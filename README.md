@@ -48,6 +48,25 @@ npm run build   # dist/Sonority.html
 - Move modules by their title (or with the arrow keys), **Arrange** tidies up along the signal flow
 - Knobs: drag up and down, Shift for fine, mouse wheel, arrow keys, double click to reset
 
+## Modules
+| Module | Inputs | Outputs | Knobs |
+|---|---|---|---|
+| Clock | | gate | tempo |
+| Sequencer | clock | pitch, gate | 16 steps |
+| ADSR | gate | env | attack, decay, sustain, release |
+| LFO | | sine, tri, saw, square | rate, level |
+| VCO | pitch | sine, saw, square | freq |
+| Noise | | white, pink | |
+| VCF | in, cutoff | low, band, high | cutoff, res, depth |
+| VCA | in, cv | out | gain, depth |
+| Mixer | in1 to in4 | out | level1 to level4 |
+| Delay | in | out | time, feedback, mix |
+| Reverb | in | out | size, damp, mix |
+| Scope | in | | time |
+| Out | in | | volume |
+
+`depth` of the VCF sets how far a voltage at `cutoff` moves the filter: at 100 % one volt is one octave.
+
 ## Sequencer
 `clock1.gate → seq1.clock`, `seq1.pitch → vco1.pitch`, `seq1.gate → adsr1.gate`, `adsr1.env → vca1.cv`.
 The grid has 16 steps (sixteenth notes) and one note per step. Its rows are two octaves of the minor
@@ -90,7 +109,8 @@ list
 One table in `src/core/console.ts` is the source for running, help, completion and suggestions.
 
 ## Patches
-- **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices
+- **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
+  Acid line, Wind, Drum beat, Echo melody, Little band
 - **Save** and **Load** write and read a patch as a JSON file
 - **Editor** shows the rack as JSON, checks it while you type and applies it
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)
@@ -112,6 +132,12 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 | Scope | Oscilloscope module: draws the signal at `in`. `time` sets how much time one screen shows. |
 | Out | Output module: the way to the speakers. Takes a signal at `in`, sets the volume and limits it to ±5 V. |
 | LFO | Low Frequency Oscillator: a very slow oscillator that modulates other modules, e.g. for tremolo. |
+| VCF | Voltage Controlled Filter: takes frequencies away. `low` keeps those below the cutoff, `high` those above, `band` those around it. |
+| Resonance | Emphasis of the frequencies at the cutoff, the knob `res`. |
+| Noise | All frequencies at once, at random: `white` is bright, `pink` is softer. Used for drums and wind. |
+| Mixer | Adds several signals, each with its own level. |
+| Delay | Repeats a signal after a time: single echoes. |
+| Reverb | The many dense reflections of a room, which fade out together. |
 | Clock | Gives the beat: one pulse per sixteenth note at the chosen tempo (BPM, beats per minute). |
 | Sequencer | Plays a pattern of notes, one step per clock pulse, as `pitch` and `gate`. |
 | CV | Control Voltage: a signal that controls a module instead of being heard. |

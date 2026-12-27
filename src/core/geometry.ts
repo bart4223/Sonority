@@ -4,7 +4,8 @@ export type Point = { x: number; y: number };
 export type Curve = readonly [Point, Point, Point, Point];
 
 export function cableCurve(a: Point, b: Point, swing = 1): Curve {
-  const sag = (40 + 0.25 * Math.hypot(b.x - a.x, b.y - a.y)) * swing;
+  // long cables stop sagging deeper, so that they stay inside the rack
+  const sag = Math.min(130, 40 + 0.25 * Math.hypot(b.x - a.x, b.y - a.y)) * swing;
   return [a, { x: a.x, y: a.y + sag }, { x: b.x, y: b.y + sag }, b];
 }
 

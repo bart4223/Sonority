@@ -53,10 +53,10 @@ Question: can it play a sequence on its own?
 - [x] Patch editor with help and live validation
 - [x] Question before unsaved changes are replaced
 
-## Phase 7 – More modules and samples
-- [ ] VCF (low, band and high pass), LFO, noise, mixer
-- [ ] Delay and reverb
-- [ ] Samples: acid line, wind, drum beat, echo melody, little band
+## Phase 7 – More modules and samples  (delivered, waiting for test)
+- [x] VCF (low, band and high pass), LFO, noise, mixer
+- [x] Delay and reverb
+- [x] Samples: acid line, wind, drum beat, echo melody, little band
 
 ## Phase 8 – Play it
 - [ ] Keyboard module, played with mouse and computer keyboard

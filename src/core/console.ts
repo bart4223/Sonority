@@ -71,7 +71,7 @@ function parseValue(text: string, spec: ParamSpec): number {
   const [, digits, unit] = /^(-?[\d.,]+)\s*([a-z%]*)$/i.exec(text) ?? [];
   if (digits === undefined) throw new Error(`"${text}" is not a number`);
   const value = number(digits);
-  const own = spec.name === "time" ? "ms" : (spec.unit?.toLowerCase() ?? "%");
+  const own = spec.unit?.toLowerCase() ?? "%";
   const u = unit.toLowerCase();
   if (u === "") return value;
   if (u === "%" && own === "%") return value / 100;
