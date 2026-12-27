@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonority</title>
+<meta name="claude:search" content="Sonority is a small synthesizer in the making, in the style of a Eurorack. Start and stop a sine tone, change frequency and volume, and see how the audio engine was loaded.">
+<style>
+  :root { color-scheme: light dark; --bg:#e9e9ec; --panel:#fff; --ink:#1c1c1e; --muted:#66666c; --line:#b9b9c0; --accent:#0a66d0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161618; --panel:#242427; --ink:#eee; --muted:#a2a2a9; --line:#4a4a51; --accent:#5aa9ff; } }
+  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, sans-serif; }
+  .panel { max-width:380px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  h1 { margin:0 0 12px; font-size:18px; }
+  label { display:grid; grid-template-columns:80px 1fr 70px; gap:8px; align-items:center; margin:10px 0; }
+  input[type=range], meter { width:100%; accent-color:var(--accent); }
+  button { font:inherit; padding:6px 20px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); cursor:pointer; }
+  button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  dl { display:grid; grid-template-columns:80px 1fr; gap:4px 8px; margin:14px 0 0; color:var(--muted); font-size:12px; }
+  dd { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
+  output { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main class="panel">
+  <h1>Sonority · VCO</h1>
+  <button id="power" type="button" aria-pressed="false">Start</button>
+  <button id="install" type="button" hidden>Install app</button>
+  <label>Frequency <input id="freq" type="range" min="0" max="1" step="0.001"> <output id="freqValue"></output></label>
+  <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.3"> <output id="volumeValue"></output></label>
+  <label>Signal <meter id="meter" min="0" value="0"></meter> <output id="peak">0.00 V</output></label>
+  <dl>
+    <dt>Status</dt><dd id="status" aria-live="polite">Press Start</dd>
+    <dt>Loaded via</dt><dd id="route">–</dd>
+    <dt>Refused</dt><dd id="failed">–</dd>
+    <dt>Rate</dt><dd id="rate">–</dd>
+  </dl>
+</main>
+<script>/*APP*/</script>
+</body>
+</html>

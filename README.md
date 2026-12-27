@@ -31,6 +31,14 @@ g.bezierCurveTo(a.x, a.y + sag, b.x, b.y + sag, b.x, b.y);
 - Signal flow: a dot moves along the cable at constant speed (arc length), like the ship in Splines2
 - The geometry lives in `src/core` and is tested without DOM
 
+## Build
+```
+npm install
+npm test        # core tests
+npm run check   # type check
+npm run build   # dist/Sonority.html and dist/worklet.js
+```
+
 ## Signal model
 - One signal type: audio, CV and gate are all numbers per sample, so anything can be patched anywhere
 - Internal scale in volts, like Eurorack: audio about ±5 V, gate 0/5 V, pitch 1 V/octave

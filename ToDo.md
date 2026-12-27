@@ -2,16 +2,16 @@
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
-## Phase 0 – Preparation  (delivered, waiting for review)
+## Phase 0 – Preparation  (done)
 - [x] Goal and scope
 - [x] Signal model and architecture draft
 - [x] Phase plan
 
-## Phase 1 – First sound (spike)
+## Phase 1 – First sound (spike)  (delivered, waiting for test)
 Question: does an AudioWorklet run in the artifact and in the Mac app?
-- [ ] Start/stop button, sine tone, frequency and volume
-- [ ] Worklet code embedded in the single HTML file
-- [ ] Test in browser, artifact and Mac app
+- [x] Start/stop button, sine tone, frequency and volume, level meter
+- [x] Worklet code embedded in the single HTML file (fallbacks: data URL, `worklet.js`)
+- [ ] Test in browser, artifact and Mac app (local Chromium: ok)
 - Done when: a clean tone plays in all three. If not: decide on another audio route first.
 
 ## Phase 2 – Core

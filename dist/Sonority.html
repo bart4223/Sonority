@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonority</title>
+<meta name="claude:search" content="Sonority is a small synthesizer in the making, in the style of a Eurorack. Start and stop a sine tone, change frequency and volume, and see how the audio engine was loaded.">
+<style>
+  :root { color-scheme: light dark; --bg:#e9e9ec; --panel:#fff; --ink:#1c1c1e; --muted:#66666c; --line:#b9b9c0; --accent:#0a66d0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161618; --panel:#242427; --ink:#eee; --muted:#a2a2a9; --line:#4a4a51; --accent:#5aa9ff; } }
+  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, sans-serif; }
+  .panel { max-width:380px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  h1 { margin:0 0 12px; font-size:18px; }
+  label { display:grid; grid-template-columns:80px 1fr 70px; gap:8px; align-items:center; margin:10px 0; }
+  input[type=range], meter { width:100%; accent-color:var(--accent); }
+  button { font:inherit; padding:6px 20px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); cursor:pointer; }
+  button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  dl { display:grid; grid-template-columns:80px 1fr; gap:4px 8px; margin:14px 0 0; color:var(--muted); font-size:12px; }
+  dd { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
+  output { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main class="panel">
+  <h1>Sonority · VCO</h1>
+  <button id="power" type="button" aria-pressed="false">Start</button>
+  <button id="install" type="button" hidden>Install app</button>
+  <label>Frequency <input id="freq" type="range" min="0" max="1" step="0.001"> <output id="freqValue"></output></label>
+  <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.3"> <output id="volumeValue"></output></label>
+  <label>Signal <meter id="meter" min="0" value="0"></meter> <output id="peak">0.00 V</output></label>
+  <dl>
+    <dt>Status</dt><dd id="status" aria-live="polite">Press Start</dd>
+    <dt>Loaded via</dt><dd id="route">–</dd>
+    <dt>Refused</dt><dd id="failed">–</dd>
+    <dt>Rate</dt><dd id="rate">–</dd>
+  </dl>
+</main>
+<script>"use strict";
+(() => {
+  // src/core/tone.ts
+  var AUDIO_VOLTS = 5;
+  var MIN_FREQ = 50;
+  var MAX_FREQ = 2e3;
+  function clamp(value, min, max) {
+    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
+  }
+  function sliderToFreq(position) {
+    return MIN_FREQ * (MAX_FREQ / MIN_FREQ) ** clamp(position, 0, 1);
+  }
+  function freqToSlider(freq2) {
+    return Math.log(clamp(freq2, MIN_FREQ, MAX_FREQ) / MIN_FREQ) / Math.log(MAX_FREQ / MIN_FREQ);
+  }
+
+  // src/ui/load.ts
+  var routes = [
+    ["blob URL (single file)", () => URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/tone.ts\n  var AUDIO_VOLTS = 5;\n  var MIN_FREQ = 50;\n  var MAX_FREQ = 2e3;\n  var SMOOTHING_SECONDS = 0.01;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n  var Tone = class {\n    sampleRate;\n    smooth;\n    phase = 0;\n    freq = 220;\n    level = 0;\n    targetFreq = 220;\n    volume = 0.3;\n    gate = false;\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smooth = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    setFreq(freq) {\n      this.targetFreq = clamp(freq, MIN_FREQ, MAX_FREQ);\n    }\n    setVolume(volume) {\n      this.volume = clamp(volume, 0, 1);\n    }\n    setGate(on) {\n      this.gate = on;\n    }\n    /** Next sample in volts. */\n    next() {\n      this.freq += (this.targetFreq - this.freq) * this.smooth;\n      this.level += ((this.gate ? this.volume : 0) - this.level) * this.smooth;\n      const out = Math.sin(2 * Math.PI * this.phase) * AUDIO_VOLTS * this.level;\n      this.phase += this.freq / this.sampleRate;\n      if (this.phase >= 1) this.phase -= 1;\n      return out;\n    }\n  };\n\n  // src/worklet/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    tone = new Tone(sampleRate);\n    peak = 0;\n    samples = 0;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        const m = event.data;\n        if (m.type === "freq") this.tone.setFreq(m.value);\n        else if (m.type === "volume") this.tone.setVolume(m.value);\n        else this.tone.setGate(m.on);\n      };\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.tone.next();\n        left[i] = volts / AUDIO_VOLTS;\n        this.peak = Math.max(this.peak, Math.abs(volts));\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 10) {\n        const message = { type: "peak", volts: this.peak };\n        this.port.postMessage(message);\n        this.peak = 0;\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'], { type: "text/javascript" }))],
+    ["data URL (single file)", () => "data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/tone.ts\n  var AUDIO_VOLTS = 5;\n  var MIN_FREQ = 50;\n  var MAX_FREQ = 2e3;\n  var SMOOTHING_SECONDS = 0.01;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n  var Tone = class {\n    sampleRate;\n    smooth;\n    phase = 0;\n    freq = 220;\n    level = 0;\n    targetFreq = 220;\n    volume = 0.3;\n    gate = false;\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smooth = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    setFreq(freq) {\n      this.targetFreq = clamp(freq, MIN_FREQ, MAX_FREQ);\n    }\n    setVolume(volume) {\n      this.volume = clamp(volume, 0, 1);\n    }\n    setGate(on) {\n      this.gate = on;\n    }\n    /** Next sample in volts. */\n    next() {\n      this.freq += (this.targetFreq - this.freq) * this.smooth;\n      this.level += ((this.gate ? this.volume : 0) - this.level) * this.smooth;\n      const out = Math.sin(2 * Math.PI * this.phase) * AUDIO_VOLTS * this.level;\n      this.phase += this.freq / this.sampleRate;\n      if (this.phase >= 1) this.phase -= 1;\n      return out;\n    }\n  };\n\n  // src/worklet/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    tone = new Tone(sampleRate);\n    peak = 0;\n    samples = 0;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        const m = event.data;\n        if (m.type === "freq") this.tone.setFreq(m.value);\n        else if (m.type === "volume") this.tone.setVolume(m.value);\n        else this.tone.setGate(m.on);\n      };\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.tone.next();\n        left[i] = volts / AUDIO_VOLTS;\n        this.peak = Math.max(this.peak, Math.abs(volts));\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 10) {\n        const message = { type: "peak", volts: this.peak };\n        this.port.postMessage(message);\n        this.peak = 0;\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n')],
+    ["worklet.js (second file)", () => "worklet.js"]
+  ];
+  async function loadWorklet(context2) {
+    if (!context2.audioWorklet) throw new Error("This view has no AudioWorklet (secure context needed).");
+    const failed = [];
+    for (const [route, url] of routes) {
+      try {
+        await context2.audioWorklet.addModule(url());
+        return { route, failed };
+      } catch (error) {
+        failed.push(`${route}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    throw new Error("No way to load the worklet. " + failed.join(" | "));
+  }
+
+  // src/ui/main.ts
+  var byId = (id) => document.getElementById(id);
+  var button = byId("power");
+  var freq = byId("freq");
+  var volume = byId("volume");
+  var meter = byId("meter");
+  var context = null;
+  var node = null;
+  var playing = false;
+  var busy = false;
+  function send(message) {
+    node?.port.postMessage(message);
+  }
+  function show(id, text) {
+    byId(id).textContent = text;
+  }
+  function sendControls() {
+    const hz = sliderToFreq(Number(freq.value));
+    const level = Number(volume.value);
+    show("freqValue", `${hz.toFixed(hz < 100 ? 1 : 0)} Hz`);
+    show("volumeValue", `${Math.round(level * 100)} %`);
+    send({ type: "freq", value: hz });
+    send({ type: "volume", value: level });
+  }
+  async function createEngine() {
+    const created = new AudioContext();
+    try {
+      const resumed = created.resume();
+      const { route, failed } = await loadWorklet(created);
+      await resumed;
+      node = new AudioWorkletNode(created, "sonority", { numberOfInputs: 0, outputChannelCount: [2] });
+      node.port.onmessage = (event) => {
+        meter.value = event.data.volts;
+        show("peak", `${event.data.volts.toFixed(2)} V`);
+      };
+      node.onprocessorerror = () => show("status", "The worklet stopped with an error.");
+      node.connect(created.destination);
+      context = created;
+      show("route", route);
+      show("failed", failed.join("\n"));
+      show("rate", `${created.sampleRate} Hz`);
+    } catch (error) {
+      await created.close();
+      throw error;
+    }
+  }
+  button.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      if (!context) await createEngine();
+      await context.resume();
+      playing = !playing;
+      sendControls();
+      send({ type: "gate", on: playing });
+      button.textContent = playing ? "Stop" : "Start";
+      button.setAttribute("aria-pressed", String(playing));
+      show("status", playing ? "Playing" : "Stopped");
+    } catch (error) {
+      show("status", error instanceof Error ? error.message : String(error));
+    } finally {
+      busy = false;
+    }
+  });
+  freq.addEventListener("input", sendControls);
+  volume.addEventListener("input", sendControls);
+  freq.value = String(freqToSlider(220));
+  meter.max = AUDIO_VOLTS;
+  sendControls();
+  var claude = window.claude;
+  claude?.use("desktop").then(async (desktop) => {
+    if (await desktop?.install?.state() !== "available") return;
+    const install = byId("install");
+    install.hidden = false;
+    install.addEventListener("click", () => void desktop.install.request());
+  }).catch(() => {
+  });
+})();
+</script>
+</body>
+</html>
