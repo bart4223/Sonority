@@ -60,6 +60,17 @@
   .dot { fill:var(--dot); stroke:#000; stroke-width:1; }
   #remove { z-index:11; position:absolute; translate:-50% -50%; width:24px; height:24px; border-radius:50%; font-size:16px; line-height:1; }
   [hidden] { display:none !important; }
+  #console { margin-top:10px; padding:8px 10px; background:var(--screen); border:1px solid var(--line); border-radius:4px; font:12px/1.5 ui-monospace, Menlo, monospace; }
+  #console .log { height:126px; overflow:auto; white-space:pre; }
+  #console .typed, #console .hints { color:var(--muted); }
+  #console .error { color:var(--cable0); }
+  #console .line { display:flex; gap:8px; align-items:center; border-top:1px solid var(--line); padding-top:5px; }
+  #console .field { position:relative; flex:1; }
+  #console input, #console .ghost { box-sizing:border-box; width:100%; padding:0; border:0; margin:0; background:transparent; font:inherit; line-height:18px; height:18px; }
+  #console input { position:relative; color:var(--ink); outline:none; }
+  #console .ghost { position:absolute; inset:0; white-space:pre; overflow:hidden; color:var(--muted); opacity:.6; }
+  #console .ghost span { visibility:hidden; }
+  body.modern #console { border-radius:14px; }
   .hint { color:var(--muted); font-size:12px; }
   body.modern { --bg:#eef0f5; --rack:#dde1ea; --panel:#fff; --line:#cfd4df; }
   body.modern #rack, body.modern .panel, body.modern canvas { border-radius:14px; }
@@ -97,12 +108,18 @@
   </div>
   <div class="group" role="group" aria-label="View">
     <span class="caption">View</span>
+    <button id="console-toggle" type="button" aria-pressed="false" title="Ctrl+K or ⌘K">Console</button>
     <label><input id="modern" type="checkbox"> Modern look</label>
   </div>
   <button id="install" type="button" hidden>Install app</button>
   <span id="status" aria-live="polite">Press Start</span>
 </header>
 <main id="frame"><div id="rack"></div></main>
+<section id="console" aria-label="Console" hidden>
+  <div class="log" aria-live="polite"></div>
+  <div class="line"><span>&gt;</span><div class="field"><div class="ghost" aria-hidden="true"></div>
+    <input type="text" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+</section>
 <p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Click the sequencer grid to set or clear notes. Move modules by their title, Arrange tidies up. Add modules at the top, remove them with the × in their title. Knobs: drag up and down, Shift for fine, double click to reset.</p>
 <script>/*APP*/</script>
 </body>

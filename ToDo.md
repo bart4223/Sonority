@@ -43,8 +43,8 @@ Question: can it play a sequence on its own?
 - [x] ADSR envelope
 - [x] Zoom the rack to fill the window ("Fill window")
 
-## Phase 5 – Console
-- [ ] Command table as single source (console, help, autocomplete, suggestion)
+## Phase 5 – Console  (delivered, waiting for test)
+- [x] Command table as single source (console, help, autocomplete, suggestion)
 
 ## Phase 6 – Patch files and samples
 - [ ] Save/load patches as JSON, restore on start

@@ -74,14 +74,18 @@ dist/Sonority.html   single file built with esbuild
 TypeScript throughout. The UI sends changes (add module, patch, set value) to the worklet as
 messages; the worklet sends scope and meter data back. No allocations in the per-sample loop.
 
-## Console (draft)
+## Console
+Open it with the **Console** button or Ctrl+K / ⌘K, close it with Escape.
 ```
-add vco
-add out
-patch vco1.saw out1.in
-set vco1.freq 220
+add vco lead
+patch lead.square out1.in
+set lead.freq 220hz
+set out1.volume 20%
+step seq1 3 -
+list
 ```
-The same commands describe what the buttons and cables do.
+`help` shows all commands. Tab completes, → takes the grey suggestion, ↑ and ↓ repeat earlier lines.
+One table in `src/core/console.ts` is the source for running, help, completion and suggestions.
 
 ## Glossary
 | Term | Meaning |

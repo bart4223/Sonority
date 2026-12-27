@@ -1,0 +1,247 @@
+// The console: one table of commands is the source for running, help, completion and suggestions.
+import type { Command, Patch } from "./patch.ts";
+import type { ParamSpec } from "./module.ts";
+import { moduleTypes } from "./modules/index.ts";
+import { REST, SCALE, STEPS } from "./modules/sequencer.ts";
+import { formatValue } from "./scale.ts";
+
+/** What the console needs from the app. */
+export type Host = {
+  patch: Patch;
+  /** Sends a change to the patch and the engine. */
+  run(command: Command): void;
+  add(type: string, id: string): void;
+  remove(id: string): void;
+  play(on: boolean): Promise<void> | void;
+  arrange(mode?: "packed" | "even"): void;
+};
+
+export type Reply = { ok: boolean; lines: string[]; clear?: boolean };
+
+/** What an argument can be, decides what is offered for completion. */
+type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "step" | "note" | "mode" | "command";
+
+type Entry = {
+  name: string;
+  /** Kinds of the arguments; the first "required" ones must be given. */
+  args: Kind[];
+  required: number;
+  usage: string;
+  help: string;
+  run(args: string[], host: Host): string[] | Promise<string[]>;
+};
+
+const modules = (patch: Patch) => patch.modules();
+
+function find(patch: Patch, id: string) {
+  const module = modules(patch).find((m) => m.id === id);
+  if (!module) throw new Error(`No module "${id}"${meant(id, modules(patch).map((m) => m.id))}`);
+  return module;
+}
+
+/** Checks "vco1.saw" against the offered paths, so that a typo gets a suggestion. */
+function path(patch: Patch, value: string, kind: "output" | "input" | "param"): string {
+  const all = candidatesFor(kind, patch);
+  if (!all.includes(value)) throw new Error(`No ${kind === "param" ? "parameter" : kind} "${value}"${meant(value, all)}`);
+  return value;
+}
+
+function number(text: string): number {
+  const value = Number(text.replace(",", "."));
+  if (text === "" || !Number.isFinite(value)) throw new Error(`"${text}" is not a number`);
+  return value;
+}
+
+/** A number with the unit the knob shows: 220hz, 140bpm, 200ms, 1.5s, 25%. */
+function parseValue(text: string, spec: ParamSpec): number {
+  const [, digits, unit] = /^(-?[\d.,]+)\s*([a-z%]*)$/i.exec(text) ?? [];
+  if (digits === undefined) throw new Error(`"${text}" is not a number`);
+  const value = number(digits);
+  const own = spec.name === "time" ? "ms" : (spec.unit?.toLowerCase() ?? "%");
+  const u = unit.toLowerCase();
+  if (u === "") return value;
+  if (u === "%" && own === "%") return value / 100;
+  if (u === "ms" && own === "s") return value / 1000;
+  if (u === own) return value;
+  throw new Error(`"${spec.name}" is given in ${own === "%" ? "0..1 or %" : own}`);
+}
+
+export const commands: Entry[] = [
+  {
+    name: "add", args: ["type", "name"], required: 1, usage: "add <type> [name]", help: "Add a module",
+    run([type, name], host) {
+      if (!moduleTypes.has(type)) throw new Error(`Unknown module type "${type}"${meant(type, [...moduleTypes.keys()])}`);
+      const id = name ?? host.patch.freeId(type);
+      host.add(type, id);
+      return [`Added ${id}`];
+    },
+  },
+  {
+    name: "remove", args: ["module"], required: 1, usage: "remove <module>", help: "Remove a module and its cables",
+    run([id], host) {
+      find(host.patch, id);
+      host.remove(id);
+      return [`Removed ${id}`];
+    },
+  },
+  {
+    name: "patch", args: ["output", "input"], required: 2, usage: "patch <module.output> <module.input>", help: "Plug a cable",
+    run([from, to], host) {
+      path(host.patch, from, "output");
+      path(host.patch, to, "input");
+      host.run({ op: "patch", from, to });
+      return [`${from} -> ${to}`];
+    },
+  },
+  {
+    name: "unpatch", args: ["plugged"], required: 1, usage: "unpatch <module.input>", help: "Pull a cable",
+    run([to], host) {
+      path(host.patch, to, "input");
+      if (!host.patch.cables().some(([, input]) => input === to)) throw new Error(`No cable at "${to}"`);
+      host.run({ op: "unpatch", to });
+      return [`Pulled ${to}`];
+    },
+  },
+  {
+    name: "set", args: ["param", "value"], required: 2, usage: "set <module.knob> <value>", help: "Turn a knob",
+    run([target, text], host) {
+      path(host.patch, target, "param");
+      const [id, name] = target.split(".");
+      const spec = find(host.patch, id).type.params.find((p) => p.name === name)!;
+      const value = parseValue(text, spec);
+      if (value < spec.min || value > spec.max) {
+        throw new Error(`${target} goes from ${formatValue(spec, spec.min)} to ${formatValue(spec, spec.max)}`);
+      }
+      host.run({ op: "set", target, value });
+      return [`${target} = ${formatValue(spec, value)}`];
+    },
+  },
+  {
+    name: "step", args: ["seq", "step", "note"], required: 3, usage: `step <seq> <1-${STEPS}> <1-${SCALE.length} or ->`, help: "Set a note, - is a rest",
+    run([id, at, note], host) {
+      if (!find(host.patch, id).type.data) throw new Error(`"${id}" has no steps`);
+      const step = number(at);
+      if (!Number.isInteger(step) || step < 1 || step > STEPS) throw new Error(`Steps are 1 to ${STEPS}`);
+      const row = note === "-" ? REST : number(note) - 1;
+      if (note !== "-" && (!Number.isInteger(row) || row < 0 || row >= SCALE.length)) throw new Error(`Notes are 1 to ${SCALE.length} or -`);
+      host.run({ op: "step", id, step: step - 1, value: row });
+      return [`${id} step ${step}: ${note === "-" ? "rest" : `note ${note}`}`];
+    },
+  },
+  {
+    name: "list", args: ["module"], required: 0, usage: "list [module]", help: "Show modules, knobs and cables",
+    run([id], host) {
+      const shown = id ? [find(host.patch, id)] : modules(host.patch);
+      const lines = shown.map(({ id, type, values }) => {
+        const knobs = type.params.flatMap((p, i) => (p.hidden ? [] : [`${p.name} ${formatValue(p, values[i])}`]));
+        return [id, ...knobs].join("  ");
+      });
+      for (const [from, to] of host.patch.cables()) {
+        if (!id || from.startsWith(`${id}.`) || to.startsWith(`${id}.`)) lines.push(`${from} -> ${to}`);
+      }
+      return lines.length ? lines : ["The rack is empty"];
+    },
+  },
+  { name: "start", args: [], required: 0, usage: "start", help: "Start the sound", async run(_, host) { await host.play(true); return []; } },
+  { name: "stop", args: [], required: 0, usage: "stop", help: "Stop the sound", async run(_, host) { await host.play(false); return []; } },
+  {
+    name: "arrange", args: ["mode"], required: 0, usage: "arrange [packed|even]", help: "Tidy up the rack",
+    run([mode], host) {
+      if (mode !== undefined && mode !== "packed" && mode !== "even") throw new Error(`Modes are packed and even`);
+      host.arrange(mode);
+      return ["Arranged"];
+    },
+  },
+  {
+    name: "help", args: ["command"], required: 0, usage: "help [command]", help: "Show this help",
+    run([name]) {
+      if (name) {
+        const entry = lookup(name);
+        return [`${entry.usage}   ${entry.help}`];
+      }
+      const width = Math.max(...commands.map((c) => c.usage.length));
+      return [...commands.map((c) => `${c.usage.padEnd(width)}  ${c.help}`), "Tab completes, ↑ and ↓ repeat earlier lines"];
+    },
+  },
+  { name: "clear", args: [], required: 0, usage: "clear", help: "Empty the console", run: () => [] },
+];
+
+function lookup(name: string): Entry {
+  const entry = commands.find((c) => c.name === name);
+  if (!entry) throw new Error(`Unknown command "${name}"${meant(name, commands.map((c) => c.name))}`);
+  return entry;
+}
+
+const words = (line: string) => line.trim().split(/\s+/).filter((w) => w !== "" && w !== "->");
+
+export async function execute(line: string, host: Host): Promise<Reply> {
+  const [name, ...args] = words(line);
+  if (name === undefined) return { ok: true, lines: [] };
+  try {
+    const entry = lookup(name);
+    if (args.length < entry.required || args.length > entry.args.length) throw new Error(`Usage: ${entry.usage}`);
+    return { ok: true, lines: await entry.run(args, host), clear: name === "clear" };
+  } catch (error) {
+    return { ok: false, lines: [error instanceof Error ? error.message : String(error)] };
+  }
+}
+
+function candidatesFor(kind: Kind, patch: Patch): string[] {
+  const all = modules(patch);
+  // the "speaker" output of Out has no jack
+  const ports = (list: "inputs" | "outputs") =>
+    all.flatMap((m) => (list === "outputs" && m.type.type === "out" ? [] : m.type[list].map((p) => `${m.id}.${p}`)));
+  switch (kind) {
+    case "type": return [...moduleTypes.keys()];
+    case "module": return all.map((m) => m.id);
+    case "output": return ports("outputs");
+    case "input": return ports("inputs");
+    case "plugged": return patch.cables().map(([, to]) => to);
+    case "param": return all.flatMap((m) => m.type.params.filter((p) => !p.hidden).map((p) => `${m.id}.${p.name}`));
+    case "seq": return all.filter((m) => m.type.data).map((m) => m.id);
+    case "mode": return ["packed", "even"];
+    case "command": return commands.map((c) => c.name);
+    default: return []; // names and numbers are up to the user
+  }
+}
+
+/** What the last word of the line can become. "head" is the line before that word. */
+export function complete(line: string, patch: Patch): { head: string; candidates: string[]; more: boolean } {
+  const word = /\S*$/.exec(line)![0];
+  const head = line.slice(0, line.length - word.length);
+  const [name, ...before] = words(head);
+  const entry = commands.find((c) => c.name === name);
+  const kind = name === undefined ? "command" : entry?.args[before.length];
+  const candidates = kind ? candidatesFor(kind, patch).filter((c) => c.startsWith(word)) : [];
+  const more = name === undefined ? (commands.find((c) => c.name === candidates[0])?.args.length ?? 0) > 0 : before.length + 1 < (entry?.args.length ?? 0);
+  return { head, candidates, more };
+}
+
+/** The grey text after the cursor: the rest of the first candidate for a begun word. */
+export function suggestion(line: string, patch: Patch): string {
+  const word = /\S*$/.exec(line)![0];
+  if (!word) return "";
+  return complete(line, patch).candidates[0]?.slice(word.length) ?? "";
+}
+
+export function commonPrefix(texts: string[]): string {
+  let prefix = texts[0] ?? "";
+  for (const text of texts) while (!text.startsWith(prefix)) prefix = prefix.slice(0, -1);
+  return prefix;
+}
+
+/** Edits needed to turn one word into the other (Levenshtein). */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+function meant(word: string, known: string[]): string {
+  const [best] = known.map((k) => [distance(word, k), k] as const).sort((a, b) => a[0] - b[0]);
+  return best && best[0] <= 2 ? `, did you mean "${best[1]}"?` : "";
+}

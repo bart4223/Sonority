@@ -3,6 +3,7 @@ import type { FromWorklet } from "../core/messages.ts";
 import { createEngine, type Engine } from "./engine.ts";
 import { drawIcon } from "./icon.ts";
 import { cableLayer } from "./cables.ts";
+import { consoleView } from "./console.ts";
 import { knob } from "./knob.ts";
 import { panelLayout } from "./panels.ts";
 import { clockFace, stepGrid } from "./widgets.ts";
@@ -11,7 +12,8 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 const button = byId<HTMLButtonElement>("power");
 const modern = byId<HTMLInputElement>("modern");
 const rack = byId("rack");
-const hint = () => document.querySelector<HTMLElement>(".hint")!.offsetHeight + 40;
+const shell = byId("console");
+const hint = () => document.querySelector<HTMLElement>(".hint")!.offsetHeight + 40 + (shell.hidden ? 0 : shell.offsetHeight + 10);
 const layout = panelLayout(byId("frame"), rack, () => patch.cables(), hint);
 
 /** Mirror of the patch in the worklet, for display and to fill a new engine. */
@@ -113,8 +115,7 @@ function rebuildRack(): void {
   buildRack();
 }
 
-function addModule(type: string): void {
-  const id = patch.freeId(type);
+function addModule(type: string, id = patch.freeId(type)): void {
   run({ op: "add", type, id });
   if (type === "out") run({ op: "set", target: `${id}.on`, value: playing ? 1 : 0 });
   rebuildRack();
@@ -159,13 +160,15 @@ function drawScope({ canvas, frame }: { canvas: HTMLCanvasElement; frame: Float3
   g.stroke();
 }
 
-button.addEventListener("click", async () => {
+/** Starts or stops the sound, creating the engine on the first start. */
+async function play(on: boolean): Promise<void> {
   if (busy) return;
   busy = true;
   try {
+    if (!on && !engine) return;
     engine ??= await createEngine(patch, receive);
     await engine.context.resume();
-    playing = !playing;
+    playing = on;
     for (const { id, type } of patch.modules()) {
       if (type.type === "out") run({ op: "set", target: `${id}.on`, value: playing ? 1 : 0 });
     }
@@ -174,10 +177,12 @@ button.addEventListener("click", async () => {
     status(playing ? "Playing" : "Stopped");
   } catch (error) {
     status(error instanceof Error ? error.message : String(error));
+    throw error;
   } finally {
     busy = false;
   }
-});
+}
+button.addEventListener("click", () => void play(!playing).catch(() => {}));
 
 // default rack: plays the sequence as soon as Start is pressed
 for (const type of ["clock", "seq", "adsr", "vco", "vca", "scope", "out"]) {
@@ -271,4 +276,35 @@ spacing.addEventListener("change", () => {
   try {
     localStorage.setItem("sonority.spacing", spacing.value);
   } catch {}
+});
+
+const terminal = consoleView(shell, {
+  patch,
+  run(command) {
+    run(command);
+    rebuildRack(); // knobs, grid and cables show the new state
+  },
+  add: (type, id) => addModule(type, id),
+  remove: removeModule,
+  play,
+  arrange(mode) {
+    if (mode) {
+      spacing.value = mode;
+      spacing.dispatchEvent(new Event("change"));
+    } else layout.arrange();
+  },
+});
+const toggle = byId<HTMLButtonElement>("console-toggle");
+function showConsole(on: boolean): void {
+  shell.hidden = !on;
+  toggle.setAttribute("aria-pressed", String(on));
+  layout.setFill(fill.checked); // the rack gets the room that is left
+  if (on) terminal.focus();
+}
+toggle.addEventListener("click", () => showConsole(shell.hidden === true));
+addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    showConsole(shell.hidden === true);
+  } else if (e.key === "Escape" && !shell.hidden && shell.contains(e.target as Node)) showConsole(false);
 });

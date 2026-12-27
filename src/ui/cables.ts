@@ -140,6 +140,7 @@ export function cableLayer(rack: HTMLElement, host: Host) {
   };
   remove.addEventListener("click", removeSelected);
   addEventListener("keydown", (e) => {
+    if ((e.target as Element).closest?.("input, select")) return; // Backspace there edits text
     if (e.key === "Escape") drag = selected = null;
     else if ((e.key === "Delete" || e.key === "Backspace") && selected) {
       e.preventDefault();
