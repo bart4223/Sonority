@@ -1,6 +1,7 @@
 import { Patch, type Command } from "../core/patch.ts";
 import type { FromWorklet } from "../core/messages.ts";
 import { createEngine, type Engine } from "./engine.ts";
+import { drawIcon } from "./icon.ts";
 import { cableLayer } from "./cables.ts";
 import { knob } from "./knob.ts";
 import { panelLayout } from "./panels.ts";
@@ -228,11 +229,19 @@ modern.addEventListener("change", () => {
   } catch {}
 });
 
-// Desktop app: offer to install, only where the capability exists.
-type Desktop = { install?: { state(): Promise<string>; request(): Promise<unknown> } };
+const icon = drawIcon();
+// the same picture for the browser tab
+document.head.append(Object.assign(document.createElement("link"), { rel: "icon", href: icon }));
+
+// Desktop app: set its icon; elsewhere offer to install, only where the capability exists.
+type Desktop = {
+  app?: { dock: { setIcon(png: string): Promise<unknown> } };
+  install?: { state(): Promise<string>; request(): Promise<unknown> };
+};
 const claude = (window as { claude?: { use?: (name: string) => Promise<Desktop | null> } }).claude;
 // Outside the artifact (file opened directly, previews) window.claude can be missing or lack use().
 if (typeof claude?.use === "function") claude.use("desktop").then(async (desktop) => {
+  desktop?.app?.dock.setIcon(icon).catch(console.error);
   if ((await desktop?.install?.state()) !== "available") return;
   const install = byId<HTMLButtonElement>("install");
   install.hidden = false;
