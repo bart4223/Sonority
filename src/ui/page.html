@@ -59,6 +59,13 @@
   .cable.loose { stroke:var(--ink); stroke-dasharray:8 6; }
   .dot { fill:var(--dot); stroke:#000; stroke-width:1; }
   #remove { z-index:11; position:absolute; translate:-50% -50%; width:24px; height:24px; border-radius:50%; font-size:16px; line-height:1; }
+  dialog { max-width:340px; padding:16px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; }
+  dialog::backdrop { background:rgb(0 0 0 / .45); }
+  dialog h3 { margin:0 0 6px; font-size:14px; }
+  dialog p { margin:0 0 14px; }
+  .answers { display:flex; justify-content:flex-end; gap:8px; }
+  .answers button { padding:5px 14px; }
+  body.modern dialog { border-radius:14px; }
   [hidden] { display:none !important; }
   #console { margin-top:10px; padding:8px 10px; background:var(--screen); border:1px solid var(--line); border-radius:4px; font:12px/1.5 ui-monospace, Menlo, monospace; }
   #console .log { height:126px; overflow:auto; white-space:pre; }
@@ -152,6 +159,17 @@
   <div class="line"><span>&gt;</span><div class="field"><div class="ghost" aria-hidden="true"></div>
     <input type="text" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
 </section>
+<dialog id="unsaved" aria-labelledby="unsaved-title">
+  <form method="dialog">
+    <h3 id="unsaved-title">Unsaved changes</h3>
+    <p>The rack has changes that are not saved. They are lost when it is replaced.</p>
+    <div class="answers">
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="discard">Discard</button>
+      <button value="save">Save first</button>
+    </div>
+  </form>
+</dialog>
 <script>/*APP*/</script>
 </body>
 </html>

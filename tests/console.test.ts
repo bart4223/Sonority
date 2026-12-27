@@ -15,7 +15,10 @@ function rig() {
     arrange: (mode) => void log.push(`arrange ${mode}`),
     save: (name) => `saved ${name}`,
     load: () => void log.push("load"),
-    sample: (id) => void log.push(`sample ${id}`),
+    sample: (id) => {
+      log.push(`sample ${id}`);
+      return id !== "siren";
+    },
     edit: () => void log.push("edit"),
     dark: (mode) => {
       log.push(`dark ${mode}`);
@@ -104,6 +107,7 @@ test("files, samples and editor reach the app", async () => {
   assert.deepEqual((await run("save tune")).lines, ["saved tune"]);
   for (const line of ["load", "sample bass", "edit"]) await run(line);
   assert.deepEqual(log, ["load", "sample bass", "edit"]);
+  assert.deepEqual((await run("sample siren")).lines, ["Not loaded"]);
   assert.match((await run("sample bas")).lines[0], /did you mean "bass"/);
   assert.ok((await run("sample")).lines.some((l) => l.startsWith("siren")));
   assert.deepEqual(complete("sample ar", patch).candidates, ["arpeggio"]);

@@ -4,7 +4,8 @@ import { checkPatch, formatHelp, type PatchFile } from "../core/patchfile.ts";
 type Host = {
   /** The rack as it is now. */
   source(): string;
-  apply(file: PatchFile): void;
+  /** "stale": the rack has changed since the text was read. False if the user keeps the rack. */
+  apply(file: PatchFile, stale: boolean): Promise<boolean>;
 };
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -35,11 +36,9 @@ export function patchEditor(host: Host) {
 
   text.addEventListener("input", check);
   byId("revert").addEventListener("click", reload);
-  apply.addEventListener("click", () => {
+  apply.addEventListener("click", async () => {
     const { file } = check();
-    if (!file) return;
-    host.apply(file);
-    reload();
+    if (file && (await host.apply(file, host.source() !== shown))) reload();
   });
 
   return {

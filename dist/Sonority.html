@@ -59,6 +59,13 @@
   .cable.loose { stroke:var(--ink); stroke-dasharray:8 6; }
   .dot { fill:var(--dot); stroke:#000; stroke-width:1; }
   #remove { z-index:11; position:absolute; translate:-50% -50%; width:24px; height:24px; border-radius:50%; font-size:16px; line-height:1; }
+  dialog { max-width:340px; padding:16px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; }
+  dialog::backdrop { background:rgb(0 0 0 / .45); }
+  dialog h3 { margin:0 0 6px; font-size:14px; }
+  dialog p { margin:0 0 14px; }
+  .answers { display:flex; justify-content:flex-end; gap:8px; }
+  .answers button { padding:5px 14px; }
+  body.modern dialog { border-radius:14px; }
   [hidden] { display:none !important; }
   #console { margin-top:10px; padding:8px 10px; background:var(--screen); border:1px solid var(--line); border-radius:4px; font:12px/1.5 ui-monospace, Menlo, monospace; }
   #console .log { height:126px; overflow:auto; white-space:pre; }
@@ -152,6 +159,17 @@
   <div class="line"><span>&gt;</span><div class="field"><div class="ghost" aria-hidden="true"></div>
     <input type="text" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
 </section>
+<dialog id="unsaved" aria-labelledby="unsaved-title">
+  <form method="dialog">
+    <h3 id="unsaved-title">Unsaved changes</h3>
+    <p>The rack has changes that are not saved. They are lost when it is replaced.</p>
+    <div class="answers">
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="discard">Discard</button>
+      <button value="save">Save first</button>
+    </div>
+  </form>
+</dialog>
 <script>"use strict";
 (() => {
   // src/core/module.ts
@@ -1174,11 +1192,10 @@
       required: 0,
       usage: "sample [name]",
       help: "List or load sample patches",
-      run([id], host) {
+      async run([id], host) {
         if (!id) return samples.map((s) => `${s.id.padEnd(10)}${s.file.name}`);
         if (!samples.some((s) => s.id === id)) throw new Error(`No sample "${id}"${meant(id, samples.map((s) => s.id))}`);
-        host.sample(id);
-        return [`Loaded ${id}`];
+        return [await host.sample(id) ? `Loaded ${id}` : "Not loaded"];
       }
     },
     { name: "edit", args: [], required: 0, usage: "edit", help: "Open the patch editor", run(_2, host) {
@@ -1500,11 +1517,9 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     }
     text.addEventListener("input", check);
     byId("revert").addEventListener("click", reload);
-    apply.addEventListener("click", () => {
+    apply.addEventListener("click", async () => {
       const { file } = check();
-      if (!file) return;
-      host.apply(file);
-      reload();
+      if (file && await host.apply(file, host.source() !== shown)) reload();
     });
     return {
       open() {
@@ -2162,6 +2177,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   dark.addEventListener("change", () => setDark(dark.checked ? "on" : "off"));
   shade();
   var STORED = "sonority.patch";
+  var SAVED = "sonority.saved";
   function current() {
     return toFile(patch, patchName, layout.placed());
   }
@@ -2177,15 +2193,39 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     layout.restore(new Map(file.modules.flatMap((m) => m.at ? [[m.id, { x: m.at[0], y: m.at[1] }]] : [])));
     rebuildRack();
     layout.setFill(fill.checked);
+    saved = stringify(current());
     status(`Loaded "${file.name}"`);
   }
+  var saved = stringify(current());
+  var question = byId2("unsaved");
+  async function mayReplace() {
+    if (stringify(current()) === saved) return true;
+    if (question.open) return false;
+    question.returnValue = "";
+    question.showModal();
+    await new Promise((closed) => question.addEventListener("close", closed, { once: true }));
+    if (question.returnValue !== "save") return question.returnValue === "discard";
+    try {
+      return (await save()).startsWith("Saved");
+    } catch (error) {
+      status(error.message);
+      return false;
+    }
+  }
+  async function replace(file) {
+    if (!await mayReplace()) return false;
+    load(file);
+    return true;
+  }
   function loadSample(id) {
-    load(samples.find((s) => s.id === id).file);
+    return replace(samples.find((s) => s.id === id).file);
   }
   async function save(name) {
     if (name) patchName = name;
     const filename = `${patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch"}.json`;
-    const result = await saveText(filename, stringify(current()));
+    const text = stringify(current());
+    const result = await saveText(filename, text);
+    if (result.startsWith("Saved")) saved = text;
     status(result);
     return result;
   }
@@ -2196,7 +2236,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     if (!chosen) return;
     const text = await chosen.text();
     const { file, errors } = checkPatch(text);
-    if (file) load(file);
+    if (file) await replace(file);
     else status(`${chosen.name}: ${errors[0]}`);
   });
   byId2("load").addEventListener("click", () => picker.click());
@@ -2204,10 +2244,20 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   var choose = byId2("sample");
   for (const { id, file } of samples) choose.append(new Option(file.name, id));
   choose.addEventListener("change", () => {
-    if (choose.value) loadSample(choose.value);
+    if (choose.value) void loadSample(choose.value);
     choose.value = "";
   });
-  var editor = patchEditor({ source: () => stringify(current()), apply: load });
+  var editor = patchEditor({
+    source: () => stringify(current()),
+    // editing the rack's own text loses nothing, another patch or an outdated text may
+    async apply(file, stale) {
+      if ((stale || file.name !== patchName) && !await mayReplace()) return false;
+      const before = saved;
+      load(file);
+      saved = before;
+      return true;
+    }
+  });
   var editorToggle = byId2("editor-toggle");
   function showEditor(on) {
     editorShell.hidden = !on;
@@ -2222,8 +2272,12 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   try {
     restore.checked = localStorage.getItem("sonority.restore") !== "0";
     if (restore.checked) {
+      const baseline = localStorage.getItem(SAVED);
       const { file } = checkPatch(localStorage.getItem(STORED) ?? "");
-      if (file) load(file);
+      if (file) {
+        load(file);
+        saved = baseline ?? saved;
+      }
     }
   } catch {
   }
@@ -2236,8 +2290,9 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   function keep() {
     editor.sync();
     const text = stringify(current());
-    if (text === stored) return;
     try {
+      if (localStorage.getItem(SAVED) !== saved) localStorage.setItem(SAVED, saved);
+      if (text === stored) return;
       localStorage.setItem(STORED, text);
       stored = text;
     } catch {

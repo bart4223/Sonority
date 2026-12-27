@@ -22,7 +22,8 @@ export type Host = {
   save(name?: string): Promise<string> | string;
   /** Opens the file dialog. */
   load(): void;
-  sample(id: string): void;
+  /** False if the user keeps the rack. */
+  sample(id: string): Promise<boolean> | boolean;
   edit(): void;
 };
 
@@ -177,11 +178,10 @@ export const commands: Entry[] = [
   { name: "load", args: [], required: 0, usage: "load", help: "Load a patch file", run(_, host) { host.load(); return ["Choose a patch file"]; } },
   {
     name: "sample", args: ["sample"], required: 0, usage: "sample [name]", help: "List or load sample patches",
-    run([id], host) {
+    async run([id], host) {
       if (!id) return samples.map((s) => `${s.id.padEnd(10)}${s.file.name}`);
       if (!samples.some((s) => s.id === id)) throw new Error(`No sample "${id}"${meant(id, samples.map((s) => s.id))}`);
-      host.sample(id);
-      return [`Loaded ${id}`];
+      return [(await host.sample(id)) ? `Loaded ${id}` : "Not loaded"];
     },
   },
   { name: "edit", args: [], required: 0, usage: "edit", help: "Open the patch editor", run(_, host) { host.edit(); return []; } },

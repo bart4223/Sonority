@@ -93,6 +93,8 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 - **Save** and **Load** write and read a patch as a JSON file
 - **Editor** shows the rack as JSON, checks it while you type and applies it
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)
+- Before unsaved changes are replaced (sample, file, or another patch in the editor), the app asks:
+  **Cancel**, **Discard** or **Save first**
 - Console: `save [name]`, `load`, `sample [name]`, `edit`
 
 ```json

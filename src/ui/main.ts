@@ -332,6 +332,7 @@ shade();
 
 // Patches: files, samples, editor and the last session.
 const STORED = "sonority.patch";
+const SAVED = "sonority.saved";
 
 function current(): PatchFile {
   return toFile(patch, patchName, layout.placed());
@@ -350,17 +351,47 @@ function load(file: PatchFile): void {
   layout.restore(new Map(file.modules.flatMap((m) => (m.at ? [[m.id, { x: m.at[0], y: m.at[1] }] as const] : []))));
   rebuildRack();
   layout.setFill(fill.checked); // zoom for the new set of modules
+  saved = stringify(current());
   status(`Loaded "${file.name}"`);
 }
 
-function loadSample(id: string): void {
-  load(samples.find((s) => s.id === id)!.file);
+/** The rack as last saved or loaded, to know whether something would get lost. */
+let saved = stringify(current());
+
+const question = byId<HTMLDialogElement>("unsaved");
+/** True if the rack may be replaced: nothing is unsaved, or the user says so. */
+async function mayReplace(): Promise<boolean> {
+  if (stringify(current()) === saved) return true;
+  if (question.open) return false;
+  question.returnValue = ""; // stays empty on Escape
+  question.showModal();
+  await new Promise((closed) => question.addEventListener("close", closed, { once: true }));
+  if (question.returnValue !== "save") return question.returnValue === "discard";
+  try {
+    return (await save()).startsWith("Saved");
+  } catch (error) {
+    status((error as Error).message);
+    return false;
+  }
+}
+
+async function replace(file: PatchFile): Promise<boolean> {
+  if (!(await mayReplace())) return false;
+  load(file);
+  return true;
+}
+
+// a function declaration, the console above already refers to it
+function loadSample(id: string): Promise<boolean> {
+  return replace(samples.find((s) => s.id === id)!.file);
 }
 
 async function save(name?: string): Promise<string> {
   if (name) patchName = name;
   const filename = `${patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch"}.json`;
-  const result = await saveText(filename, stringify(current()));
+  const text = stringify(current());
+  const result = await saveText(filename, text);
+  if (result.startsWith("Saved")) saved = text;
   status(result);
   return result;
 }
@@ -372,7 +403,7 @@ picker.addEventListener("change", async () => {
   if (!chosen) return;
   const text = await chosen.text();
   const { file, errors } = checkPatch(text);
-  if (file) load(file);
+  if (file) await replace(file);
   else status(`${chosen.name}: ${errors[0]}`);
 });
 byId("load").addEventListener("click", () => picker.click());
@@ -381,11 +412,21 @@ byId("save").addEventListener("click", () => void save().catch((error) => status
 const choose = byId<HTMLSelectElement>("sample");
 for (const { id, file } of samples) choose.append(new Option(file.name, id));
 choose.addEventListener("change", () => {
-  if (choose.value) loadSample(choose.value);
+  if (choose.value) void loadSample(choose.value);
   choose.value = "";
 });
 
-const editor = patchEditor({ source: () => stringify(current()), apply: load });
+const editor = patchEditor({
+  source: () => stringify(current()),
+  // editing the rack's own text loses nothing, another patch or an outdated text may
+  async apply(file, stale) {
+    if ((stale || file.name !== patchName) && !(await mayReplace())) return false;
+    const before = saved;
+    load(file);
+    saved = before; // what comes from the editor is not saved anywhere yet
+    return true;
+  },
+});
 const editorToggle = byId<HTMLButtonElement>("editor-toggle");
 function showEditor(on: boolean): void {
   editorShell.hidden = !on;
@@ -401,8 +442,12 @@ let stored = "";
 try {
   restore.checked = localStorage.getItem("sonority.restore") !== "0";
   if (restore.checked) {
+    const baseline = localStorage.getItem(SAVED);
     const { file } = checkPatch(localStorage.getItem(STORED) ?? "");
-    if (file) load(file);
+    if (file) {
+      load(file);
+      saved = baseline ?? saved; // unsaved changes stay unsaved
+    }
   }
 } catch {}
 restore.addEventListener("change", () => {
@@ -414,8 +459,9 @@ restore.addEventListener("change", () => {
 function keep(): void {
   editor.sync();
   const text = stringify(current());
-  if (text === stored) return;
   try {
+    if (localStorage.getItem(SAVED) !== saved) localStorage.setItem(SAVED, saved);
+    if (text === stored) return;
     localStorage.setItem(STORED, text);
     stored = text;
   } catch {}
