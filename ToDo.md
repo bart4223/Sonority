@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–7 done, 8–10 open
+# Sonority – ToDo (Bart4223) · Phases 0–8 done, 9–11 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -58,7 +58,7 @@ Question: can it play a sequence on its own?
 - [x] Delay and reverb
 - [x] Samples: acid line, wind, drum beat, echo melody, little band
 
-## Phase 8 – Play it  (delivered, waiting for test)
+## Phase 8 – Play it  (done)
 - [x] Keyboard module, played with mouse and computer keyboard
 - [x] MIDI input (dist/Sonority.html in Chrome; probably blocked in the artifact)
 - [x] Recording to WAV (in the artifact inside a ZIP)
@@ -68,11 +68,13 @@ Question: can it play a sequence on its own?
 - [ ] Quantizer: snaps a voltage to the notes of a scale
 - [ ] Curve from Curves, usable as waveform or envelope
 
-## Phase 10 – Wiki
-- [ ] One short GIF per phase, wiki.md
+## Phase 10 – Polyphony
+- [ ] Play chords: several voices from the keyboard and MIDI, one patch for all of them
+- [ ] Voice stealing when all voices are busy
+- [ ] Chord samples
 
-## Ideas (not planned)
-Polyphony (chords)
+## Phase 11 – Wiki
+- [ ] One short GIF per phase, wiki.md
 
 ## Direction
 Sonority is meant as an instrument to play. The lab was the starting point.

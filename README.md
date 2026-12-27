@@ -15,7 +15,7 @@ a question, and the answer may change what comes next.
 ## Not (yet) goals
 - Emulating real hardware modules or analog circuits
 - Plugin formats (AU/VST), DAW integration
-- Polyphony
+- Polyphony (planned for Phase 10)
 
 ## Cables
 Cables are splines, taken over from [Splines2](https://github.com/bart4223/Splines2). Each one is a
