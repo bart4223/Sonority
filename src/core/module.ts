@@ -1,7 +1,7 @@
 // What a module is: named inputs, outputs and parameters, plus a per-sample process function.
 // All signals are volts.
 
-export type ParamSpec = { name: string; min: number; max: number; value: number; smooth?: boolean; log?: boolean; hidden?: boolean; unit?: string; integer?: boolean };
+export type ParamSpec = { name: string; min: number; max: number; value: number; smooth?: boolean; log?: boolean; hidden?: boolean; unit?: string; integer?: boolean; labels?: string[] };
 
 /** Called once per sample. Arrays are indexed in the order of the names in the module type. */
 export type Process = {
@@ -12,6 +12,8 @@ export type Process = {
   position?: () => number;
   /** Only for modules that are played. */
   note?: (semitones: number, on: boolean) => void;
+  /** Only for modules with a "text", called when it changes. Throws if the text is wrong. */
+  load?: (text: string) => void;
 };
 
 export type ModuleType = {
@@ -21,6 +23,8 @@ export type ModuleType = {
   params: ParamSpec[];
   /** Only for modules with more than knobs, e.g. the steps of a sequencer. */
   data?: { values: number[]; min: number; max: number };
+  /** Only for modules set by a text, the formula of a curve: the text at the start. */
+  text?: string;
   create(sampleRate: number): Process;
 };
 

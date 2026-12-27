@@ -36,7 +36,7 @@ const DARK_MODES: string[] = ["on", "off", "auto"];
 export type Reply = { ok: boolean; lines: string[]; clear?: boolean };
 
 /** What an argument can be, decides what is offered for completion. */
-type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "step" | "note" | "mode" | "dark" | "sample" | "switch" | "command";
+type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "curve" | "text" | "step" | "note" | "mode" | "dark" | "sample" | "switch" | "command";
 
 type Entry = {
   name: string;
@@ -71,10 +71,15 @@ function number(text: string): number {
 
 /** A number with the unit the knob shows: 220hz, 140bpm, 200ms, 1.5s, 25%. */
 function parseValue(text: string, spec: ParamSpec): number {
+  if (spec.labels) {
+    const index = spec.labels.findIndex((l) => l.toLowerCase() === text.toLowerCase());
+    if (index < 0) throw new Error(`"${spec.name}" is one of ${spec.labels.join(", ")}`);
+    return index;
+  }
   const [, digits, unit] = /^(-?[\d.,]+)\s*([a-z%]*)$/i.exec(text) ?? [];
   if (digits === undefined) throw new Error(`"${text}" is not a number`);
   const value = number(digits);
-  const own = spec.unit?.toLowerCase() ?? "%";
+  const own = spec.unit === "x" ? "" : (spec.unit?.toLowerCase() ?? "%");
   const u = unit.toLowerCase();
   if (u === "") return value;
   if (u === "%" && own === "%") return value / 100;
@@ -131,6 +136,14 @@ export const commands: Entry[] = [
       }
       host.run({ op: "set", target, value });
       return [`${target} = ${formatValue(spec, value)}`];
+    },
+  },
+  {
+    name: "formula", args: ["curve", "text"], required: 2, usage: "formula <curve> <formula>", help: "Set the formula of a curve",
+    run([id, text], host) {
+      if (find(host.patch, id).type.text === undefined) throw new Error(`"${id}" has no formula`);
+      host.run({ op: "formula", id, text });
+      return [`${id}: y = ${text}`];
     },
   },
   {
@@ -223,6 +236,8 @@ export async function execute(line: string, host: Host): Promise<Reply> {
   if (name === undefined) return { ok: true, lines: [] };
   try {
     const entry = lookup(name);
+    // a formula may contain blanks
+    if (entry.args.at(-1) === "text" && args.length > entry.args.length) args.splice(entry.args.length - 1, args.length, args.slice(entry.args.length - 1).join(" "));
     if (args.length < entry.required || args.length > entry.args.length) throw new Error(`Usage: ${entry.usage}`);
     return { ok: true, lines: await entry.run(args, host), clear: entry.name === "clear" };
   } catch (error) {
@@ -243,6 +258,7 @@ function candidatesFor(kind: Kind, patch: Patch): string[] {
     case "plugged": return patch.cables().map(([, to]) => to);
     case "param": return all.flatMap((m) => m.type.params.filter((p) => !p.hidden).map((p) => `${m.id}.${p.name}`));
     case "seq": return all.filter((m) => m.type.data).map((m) => m.id);
+    case "curve": return all.filter((m) => m.type.text !== undefined).map((m) => m.id);
     case "mode": return ["packed", "even"];
     case "dark": return DARK_MODES;
     case "sample": return samples.map((s) => s.id);
