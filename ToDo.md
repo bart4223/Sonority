@@ -23,7 +23,7 @@ Question: does the module model hold up?
 - [x] Tests, including offline rendering of a patch
 - [x] Fixed demo patch in the UI: wave selector, tremolo by a second VCO, list of cables
 
-## Phase 3 – Rack and cables  (delivered, waiting for test)
+## Phase 3 – Rack and cables  (done)
 Question: does patching feel good?
 - [x] Panels in rack rows, knobs, jacks
 - [x] Drag cables, remove cables
@@ -34,6 +34,7 @@ Question: does patching feel good?
 - [x] Scope module
 - [x] Dark mode following the system, "Modern look" checkbox
 - [x] Add and remove modules
+- [x] Free positioning of the panels, Arrange button (order follows the signal flow)
 
 ## Phase 4 – Make it move
 Question: can it play a sequence on its own?

@@ -3,11 +3,13 @@ import type { FromWorklet } from "../core/messages.ts";
 import { createEngine, type Engine } from "./engine.ts";
 import { cableLayer } from "./cables.ts";
 import { knob } from "./knob.ts";
+import { panelLayout } from "./panels.ts";
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = byId<HTMLButtonElement>("power");
 const modern = byId<HTMLInputElement>("modern");
 const rack = byId("rack");
+const layout = panelLayout(rack, () => patch.cables());
 
 /** Mirror of the patch in the worklet, for display and to fill a new engine. */
 const patch = new Patch(48000);
@@ -48,11 +50,12 @@ function jacks(id: string, names: string[], kind: "in" | "out"): HTMLElement {
 }
 
 function buildRack(): void {
-  // one row for sources, one for what shapes and shows them
-  const rows = [element("div", "row"), element("div", "row")];
+  const panels: HTMLElement[] = [];
   for (const { id, type, values } of patch.modules()) {
     const panel = element("section", `panel ${type.type}`);
+    panel.dataset.module = id;
     const title = element("h2", "", id);
+    layout.movable(panel, title);
     const close = element("button", "close", "×");
     close.type = "button";
     close.title = `Remove ${id}`;
@@ -81,13 +84,14 @@ function buildRack(): void {
     }
     panel.append(jacks(id, type.inputs, "in"));
     if (type.type !== "out") panel.append(jacks(id, type.outputs, "out"));
-    rows[type.type === "vco" ? 0 : 1].append(panel);
+    panels.push(panel);
   }
-  rack.prepend(...rows);
+  rack.prepend(...panels); // before the cables, so that they stay on top
+  layout.place();
 }
 
 function rebuildRack(): void {
-  rack.querySelectorAll(".row").forEach((row) => row.remove());
+  rack.querySelectorAll(".panel").forEach((panel) => panel.remove());
   screens.clear();
   meters.clear();
   buildRack();
@@ -104,6 +108,7 @@ function addModule(type: string): void {
 /** Its cables go with it. */
 function removeModule(id: string): void {
   run({ op: "remove", id });
+  layout.forget(id);
   rebuildRack();
   status(`Removed ${id}`);
 }
@@ -168,6 +173,8 @@ run({ op: "patch", from: "vco1.sine", to: "vca1.in" });
 run({ op: "patch", from: "vca1.out", to: "out1.in" });
 run({ op: "patch", from: "vca1.out", to: "scope1.in" });
 buildRack();
+layout.arrange();
+byId("arrange").addEventListener("click", () => layout.arrange());
 document.querySelectorAll<HTMLButtonElement>("[data-add]").forEach((add) => {
   add.addEventListener("click", () => addModule(add.dataset.add!));
 });

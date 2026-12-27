@@ -44,6 +44,7 @@ npm run build   # dist/Sonority.html
 - Pull a plug from an input or drag a cable to replug it, drop it in the open to remove it
 - Click a cable and press Delete or ×
 - Add modules with the buttons at the top, remove them with the × in their title (their cables go too)
+- Move modules by their title (or with the arrow keys), **Arrange** tidies up along the signal flow
 - Knobs: drag up and down, Shift for fine, mouse wheel, arrow keys, double click to reset
 
 ## Signal model

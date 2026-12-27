@@ -84,7 +84,7 @@ export function cableLayer(rack: HTMLElement, host: Host) {
       return;
     }
     if (drag) return void (drag = null);
-    if (target.closest(".dial, button, input, select, label")) return;
+    if (target.closest(".dial, button, input, select, label, h2")) return;
     const found = nearest(local(e.clientX, e.clientY));
     selected = found ? found[1] : null;
     if (!found) return;

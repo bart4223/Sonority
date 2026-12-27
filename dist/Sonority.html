@@ -19,15 +19,16 @@
   header button { padding:5px 18px; }
   .add { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
   .add button { padding:5px 10px; }
-  h2 { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  h2 { display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:grab; touch-action:none; }
+  h2:active { cursor:grabbing; }
+  h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .close { width:20px; height:20px; padding:0; border-color:transparent; background:transparent; color:var(--muted); font-size:15px; line-height:1; }
   .close:hover { border-color:var(--line); color:var(--ink); }
   button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
   button:focus-visible, .dial:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  #rack { position:relative; padding:8px 8px 120px; background:var(--rack); border-radius:4px; user-select:none; -webkit-user-select:none; touch-action:none; }
-  .row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
-  .panel { display:flex; flex-direction:column; min-width:150px; padding:10px; background:var(--panel); border:1px solid var(--line); border-radius:3px; }
-  .panel.scope { width:240px; }
+  #rack { position:relative;  background:var(--rack); border-radius:4px; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .panel { position:absolute; box-sizing:border-box; width:max-content; display:flex; flex-direction:column; min-width:150px; padding:10px; background:var(--panel); border:1px solid var(--line); border-radius:3px; }
+  .panel.scope { width:262px; }
   canvas { width:100%; aspect-ratio:2; background:var(--screen); border:1px solid var(--line); border-radius:3px; margin-bottom:8px; }
   meter { width:100%; margin:8px 0; }
   .knobs { display:flex; justify-content:center; gap:14px; margin-bottom:10px; }
@@ -41,12 +42,12 @@
   .jacks.out { padding-top:6px; border-top:1px solid var(--line); }
   .port { display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--muted); font-size:11px; }
   .jack { width:22px; height:22px; padding:0; border-radius:50%; border:5px solid var(--line); background:#000; }
-  #cables { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+  #cables { z-index:10; position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
   .cable { fill:none; stroke-width:5; stroke-linecap:round; opacity:.85; }
   .cable.selected { stroke-width:8; opacity:1; }
   .cable.loose { stroke:var(--ink); stroke-dasharray:8 6; }
   .dot { fill:var(--dot); stroke:#000; stroke-width:1; }
-  #remove { position:absolute; translate:-50% -50%; width:24px; height:24px; border-radius:50%; font-size:16px; line-height:1; }
+  #remove { z-index:11; position:absolute; translate:-50% -50%; width:24px; height:24px; border-radius:50%; font-size:16px; line-height:1; }
   [hidden] { display:none !important; }
   .hint { color:var(--muted); font-size:12px; }
   body.modern { --bg:#eef0f5; --rack:#dde1ea; --panel:#fff; --line:#cfd4df; }
@@ -68,11 +69,12 @@
     <button type="button" data-add="scope">Scope</button>
     <button type="button" data-add="out">Out</button>
   </span>
+  <button id="arrange" type="button">Arrange</button>
   <button id="install" type="button" hidden>Install app</button>
   <span id="status" aria-live="polite">Press Start</span>
 </header>
 <main id="rack"></main>
-<p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Add modules at the top, remove them with the × in their title. Knobs: drag up and down, Shift for fine, double click to reset.</p>
+<p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Move modules by their title, Arrange tidies up. Add modules at the top, remove them with the × in their title. Knobs: drag up and down, Shift for fine, double click to reset.</p>
 <script>"use strict";
 (() => {
   // src/core/module.ts
@@ -524,7 +526,7 @@
         return;
       }
       if (drag) return void (drag = null);
-      if (target.closest(".dial, button, input, select, label")) return;
+      if (target.closest(".dial, button, input, select, label, h2")) return;
       const found = nearest(local(e.clientX, e.clientY));
       selected = found ? found[1] : null;
       if (!found) return;
@@ -694,11 +696,155 @@
     return root;
   }
 
+  // src/core/layout.ts
+  var GAP = 8;
+  function flowOrder(ids, cables) {
+    const module = (path) => path.split(".")[0];
+    const depths = /* @__PURE__ */ new Map();
+    const visiting = /* @__PURE__ */ new Set();
+    const depth = (id) => {
+      const known = depths.get(id);
+      if (known !== void 0) return known;
+      visiting.add(id);
+      let result = 0;
+      for (const [from, to] of cables) {
+        if (module(to) === id && !visiting.has(module(from))) result = Math.max(result, depth(module(from)) + 1);
+      }
+      visiting.delete(id);
+      depths.set(id, result);
+      return result;
+    };
+    const used = new Set(cables.flat().map(module));
+    const rank = (id) => used.has(id) ? depth(id) : ids.length;
+    return [...ids].sort((a, b) => rank(a) - rank(b));
+  }
+  function arrange(sizes, rackWidth) {
+    const positions = /* @__PURE__ */ new Map();
+    let x = GAP;
+    let y = GAP;
+    let rowHeight = 0;
+    for (const { id, width, height } of sizes) {
+      if (x > GAP && x + width + GAP > rackWidth) {
+        x = GAP;
+        y += rowHeight + GAP;
+        rowHeight = 0;
+      }
+      positions.set(id, { x, y });
+      x += width + GAP;
+      rowHeight = Math.max(rowHeight, height);
+    }
+    return positions;
+  }
+  var overlaps = (a, b) => a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP;
+  function freeSpot(taken, width, height, rackWidth) {
+    const xs = [GAP, ...taken.map((r) => r.x + r.width + GAP)].sort((a, b) => a - b);
+    const ys = [GAP, ...taken.map((r) => r.y + r.height + GAP)].sort((a, b) => a - b);
+    for (const y of ys) {
+      for (const x of xs) {
+        if (x > GAP && x + width + GAP > rackWidth) continue;
+        if (!taken.some((r) => overlaps({ x, y, width, height }, r))) return { x, y };
+      }
+    }
+    return { x: GAP, y: ys[ys.length - 1] };
+  }
+
+  // src/ui/panels.ts
+  var GRID = 8;
+  var CABLE_ROOM = 120;
+  function panelLayout(rack2, cables) {
+    const positions = /* @__PURE__ */ new Map();
+    let moved = false;
+    const panels = () => [...rack2.querySelectorAll(".panel")];
+    const idOf = (panel) => panel.dataset.module;
+    function put(panel, position) {
+      const x = Math.max(0, Math.min(position.x, rack2.clientWidth - panel.offsetWidth));
+      panel.style.left = `${x}px`;
+      panel.style.top = `${Math.max(0, position.y)}px`;
+    }
+    function fit() {
+      const bottom = Math.max(0, ...panels().map((p) => p.offsetTop + p.offsetHeight));
+      rack2.style.height = `${bottom + CABLE_ROOM}px`;
+    }
+    const rectOf = (p) => ({ x: p.offsetLeft, y: p.offsetTop, width: p.offsetWidth, height: p.offsetHeight });
+    function place() {
+      const all = panels();
+      for (const panel of all) {
+        const known = positions.get(idOf(panel));
+        if (known) put(panel, known);
+      }
+      const taken = all.filter((p) => positions.has(idOf(p))).map(rectOf);
+      for (const panel of all.filter((p) => !positions.has(idOf(p)))) {
+        const spot = freeSpot(taken, panel.offsetWidth, panel.offsetHeight, rack2.clientWidth);
+        positions.set(idOf(panel), spot);
+        put(panel, spot);
+        taken.push(rectOf(panel));
+      }
+      fit();
+    }
+    function arrangeAll() {
+      const byId2 = new Map(panels().map((p) => [idOf(p), p]));
+      const sizes = flowOrder([...byId2.keys()], cables()).map((id) => ({
+        id,
+        width: byId2.get(id).offsetWidth,
+        height: byId2.get(id).offsetHeight
+      }));
+      for (const [id, position] of arrange(sizes, rack2.clientWidth)) {
+        positions.set(id, position);
+        put(byId2.get(id), position);
+      }
+      moved = false;
+      fit();
+    }
+    function movable(panel, handle) {
+      handle.tabIndex = 0;
+      handle.title = "Drag to move";
+      let grab = null;
+      const front = () => panels().forEach((p) => p.style.zIndex = p === panel ? "2" : "1");
+      const move = (x, y) => {
+        const position = {
+          x: Math.max(0, Math.min(Math.round(x / GRID) * GRID, rack2.clientWidth - panel.offsetWidth)),
+          y: Math.max(0, Math.round(y / GRID) * GRID)
+        };
+        positions.set(idOf(panel), position);
+        moved = true;
+        put(panel, position);
+        fit();
+      };
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        grab = { x: e.clientX - panel.offsetLeft, y: e.clientY - panel.offsetTop };
+        handle.setPointerCapture(e.pointerId);
+        front();
+        e.preventDefault();
+      });
+      handle.addEventListener("pointermove", (e) => {
+        if (grab) move(e.clientX - grab.x, e.clientY - grab.y);
+      });
+      handle.addEventListener("pointerup", () => grab = null);
+      handle.addEventListener("pointercancel", () => grab = null);
+      handle.addEventListener("keydown", (e) => {
+        if (e.target !== handle) return;
+        const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        front();
+        move(panel.offsetLeft + step[0] * GRID * 2, panel.offsetTop + step[1] * GRID * 2);
+      });
+    }
+    addEventListener("resize", () => {
+      if (!moved) return arrangeAll();
+      for (const panel of panels()) put(panel, positions.get(idOf(panel)) ?? { x: GAP, y: GAP });
+      fit();
+    });
+    return { place, arrange: arrangeAll, movable, forget: (id) => positions.delete(id) };
+  }
+
   // src/ui/main.ts
   var byId = (id) => document.getElementById(id);
   var button = byId("power");
   var modern = byId("modern");
   var rack = byId("rack");
+  var layout = panelLayout(rack, () => patch.cables());
   var patch = new Patch(48e3);
   var engine = null;
   var playing = false;
@@ -732,10 +878,12 @@
     return row;
   }
   function buildRack() {
-    const rows = [element("div", "row"), element("div", "row")];
+    const panels = [];
     for (const { id, type, values } of patch.modules()) {
       const panel = element("section", `panel ${type.type}`);
+      panel.dataset.module = id;
       const title = element("h2", "", id);
+      layout.movable(panel, title);
       const close = element("button", "close", "\xD7");
       close.type = "button";
       close.title = `Remove ${id}`;
@@ -764,12 +912,13 @@
       }
       panel.append(jacks(id, type.inputs, "in"));
       if (type.type !== "out") panel.append(jacks(id, type.outputs, "out"));
-      rows[type.type === "vco" ? 0 : 1].append(panel);
+      panels.push(panel);
     }
-    rack.prepend(...rows);
+    rack.prepend(...panels);
+    layout.place();
   }
   function rebuildRack() {
-    rack.querySelectorAll(".row").forEach((row) => row.remove());
+    rack.querySelectorAll(".panel").forEach((panel) => panel.remove());
     screens.clear();
     meters.clear();
     buildRack();
@@ -783,6 +932,7 @@
   }
   function removeModule(id) {
     run({ op: "remove", id });
+    layout.forget(id);
     rebuildRack();
     status(`Removed ${id}`);
   }
@@ -842,6 +992,8 @@
   run({ op: "patch", from: "vca1.out", to: "out1.in" });
   run({ op: "patch", from: "vca1.out", to: "scope1.in" });
   buildRack();
+  layout.arrange();
+  byId("arrange").addEventListener("click", () => layout.arrange());
   document.querySelectorAll("[data-add]").forEach((add) => {
     add.addEventListener("click", () => addModule(add.dataset.add));
   });
