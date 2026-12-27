@@ -7,15 +7,16 @@ Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 - [x] Signal model and architecture draft
 - [x] Phase plan
 
-## Phase 1 – First sound (spike)  (delivered, waiting for test)
+## Phase 1 – First sound (spike)  (done)
 Question: does an AudioWorklet run in the artifact and in the Mac app?
 - [x] Start/stop button, sine tone, frequency and volume, level meter
 - [x] Worklet code embedded in the single HTML file (fallbacks: data URL, `worklet.js`)
-- [ ] Test in browser, artifact and Mac app (local Chromium: ok)
+- [x] Test in browser, artifact and Mac app: clean tone, worklet loads via blob URL
 - Done when: a clean tone plays in all three. If not: decide on another audio route first.
 
 ## Phase 2 – Core
 Question: does the module model hold up?
+- [ ] Remove the loading fallbacks (data URL, `worklet.js`), blob URL is enough
 - [ ] Module definition (inputs, outputs, parameters, process)
 - [ ] Patch graph with processing order and one-sample feedback
 - [ ] VCO (sine, saw, square with PolyBLEP), VCA, Output
