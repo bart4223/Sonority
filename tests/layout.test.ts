@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GAP, ZOOM, arrange, boundsScale, fitScale, flowOrder, freeSpot } from "../src/core/layout.ts";
+import { GAP, ZOOM, arrange, boundsScale, fitScale, flowOrder, freeSpot, spread } from "../src/core/layout.ts";
 
 test("arrange follows the signal flow", () => {
   const order = flowOrder(["out1", "vca1", "vco1", "vco2"], [
@@ -49,4 +49,13 @@ test("placed panels are zoomed to their bounds", () => {
   const rects = [{ x: 8, y: 8, width: 384, height: 84 }];
   assert.equal(boundsScale(rects, 600, 900, 8), 1.5);
   assert.equal(boundsScale([], 600, 900, 8), 1);
+});
+
+test("spread leaves the same space between the panels and the rows", () => {
+  const sizes = ["a", "b", "c"].map((id) => ({ id, width: 100, height: 100 }));
+  assert.deepEqual([...spread(sizes, 500, 900, 0).values()], [{ x: 50, y: 50 }, { x: 200, y: 50 }, { x: 350, y: 50 }]);
+  // two rows: the fuller one decides the space, the other one is centered
+  assert.deepEqual([...spread(sizes, 260, 900, 0).values()], [{ x: 20, y: 20 }, { x: 140, y: 20 }, { x: 80, y: 140 }]);
+  // no spare height: rows stay close
+  assert.equal(spread(sizes, 260, 200, 0).get("c")!.y, 116);
 });

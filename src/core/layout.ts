@@ -87,3 +87,37 @@ export function boundsScale(rects: Rect[], viewWidth: number, viewHeight: number
   const bottom = Math.max(...rects.map((r) => r.y + r.height)) + room;
   return Math.min(ZOOM.max, Math.max(ZOOM.min, Math.min(viewWidth / right, viewHeight / bottom)));
 }
+
+/**
+ * The rows of "arrange" with one and the same space between the panels, each row centered.
+ * The rows are as far apart, as long as the height leaves that room.
+ */
+export function spread(sizes: Size[], rackWidth: number, rackHeight: number, room: number): Map<string, Position> {
+  const packed = arrange(sizes, rackWidth);
+  const rows = new Map<number, Size[]>();
+  for (const size of sizes) {
+    const { y } = packed.get(size.id)!;
+    rows.set(y, [...(rows.get(y) ?? []), size]);
+  }
+  const lines = [...rows.values()].map((panels) => ({
+    panels,
+    width: panels.reduce((sum, p) => sum + p.width, 0),
+    height: Math.max(...panels.map((p) => p.height)),
+  }));
+  const even = (free: number, gaps: number) => Math.max(GAP, Math.floor(free / gaps));
+  const gap = Math.min(...lines.map((l) => even(rackWidth - l.width, l.panels.length + 1)));
+  const used = lines.reduce((sum, l) => sum + l.height, 0);
+  const between = Math.min(gap, even(rackHeight - used - room, lines.length));
+
+  const positions = new Map<string, Position>();
+  let y = between;
+  for (const { panels, width, height } of lines) {
+    let x = Math.max(GAP, Math.floor((rackWidth - width - (panels.length - 1) * gap) / 2));
+    for (const panel of panels) {
+      positions.set(panel.id, { x, y });
+      x += panel.width + gap;
+    }
+    y += height + between;
+  }
+  return positions;
+}

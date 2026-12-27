@@ -259,3 +259,16 @@ fill.addEventListener("change", () => {
     localStorage.setItem("sonority.fill", fill.checked ? "1" : "0");
   } catch {}
 });
+
+const spacing = byId<HTMLSelectElement>("spacing");
+try {
+  if (localStorage.getItem("sonority.spacing") === "even") spacing.value = "even";
+} catch {}
+if (layout.setEven(spacing.value === "even")) layout.arrange();
+spacing.addEventListener("change", () => {
+  layout.setEven(spacing.value === "even");
+  layout.arrange();
+  try {
+    localStorage.setItem("sonority.spacing", spacing.value);
+  } catch {}
+});

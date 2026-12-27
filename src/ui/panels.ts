@@ -1,5 +1,5 @@
 // Panels sit freely in the rack: drag them by their title (or use the arrow keys there).
-import { GAP, arrange, boundsScale, fitScale, flowOrder, freeSpot, type Position, type Rect } from "../core/layout.ts";
+import { GAP, arrange, boundsScale, fitScale, flowOrder, freeSpot, spread, type Position, type Rect } from "../core/layout.ts";
 
 const GRID = 8;
 /** Room below the lowest panel for hanging cables. */
@@ -15,6 +15,7 @@ export function panelLayout(frame: HTMLElement, rack: HTMLElement, cables: () =>
   let moved = false; // until the user moves something, the rack follows the window width
 
   let fill = true; // zoom the rack so that the modules use the window
+  let even = false; // arrange with equal space between the modules
   let scale = 1;
 
   const view = () => ({
@@ -85,7 +86,10 @@ export function panelLayout(frame: HTMLElement, rack: HTMLElement, cables: () =>
     }));
     const { width, height } = view();
     zoom(fill ? fitScale(sizes, width, height, CABLE_ROOM) : 1);
-    for (const [id, position] of arrange(sizes, rack.clientWidth)) {
+    const positioned = even
+      ? spread(sizes, rack.clientWidth, height / scale, CABLE_ROOM)
+      : arrange(sizes, rack.clientWidth);
+    for (const [id, position] of positioned) {
       positions.set(id, position);
       put(byId.get(id)!, position);
     }
@@ -137,5 +141,8 @@ export function panelLayout(frame: HTMLElement, rack: HTMLElement, cables: () =>
     update();
   };
 
-  return { place, arrange: arrangeAll, movable, setFill, forget: (id: string) => positions.delete(id) };
+  /** Only says how to arrange, the caller decides when. */
+  const setEven = (on: boolean) => (even = on);
+
+  return { place, arrange: arrangeAll, movable, setFill, setEven, forget: (id: string) => positions.delete(id) };
 }

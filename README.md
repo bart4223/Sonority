@@ -54,6 +54,7 @@ pentatonic scale above the frequency of the VCO.
 
 ## Rack
 All modules have the same height, as in a Eurorack.
+Arrange has two modes: "Packed" puts the modules close together, "Even spacing" leaves the same space between them.
 "Fill window" zooms the whole rack (75 % to 220 %) so that the modules use the window. Until a module is
 moved by hand, they are also arranged anew when the window or the set of modules changes.
 
