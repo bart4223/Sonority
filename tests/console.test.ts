@@ -13,6 +13,10 @@ function rig() {
     remove: (id) => patch.apply({ op: "remove", id }),
     play: (on) => void log.push(on ? "start" : "stop"),
     arrange: (mode) => void log.push(`arrange ${mode}`),
+    save: (name) => `saved ${name}`,
+    load: () => void log.push("load"),
+    sample: (id) => void log.push(`sample ${id}`),
+    edit: () => void log.push("edit"),
     dark: (mode) => {
       log.push(`dark ${mode}`);
       return mode ?? "on";
@@ -93,4 +97,14 @@ test("dark mode is switched by application.dark, in any case", async () => {
   assert.equal((await run("application.dark maybe")).ok, false);
   assert.deepEqual(complete("Appl", patch).candidates, ["application.dark"]);
   assert.deepEqual(complete("application.dark o", patch).candidates, ["on", "off"]);
+});
+
+test("files, samples and editor reach the app", async () => {
+  const { patch, run, log } = rig();
+  assert.deepEqual((await run("save tune")).lines, ["saved tune"]);
+  for (const line of ["load", "sample bass", "edit"]) await run(line);
+  assert.deepEqual(log, ["load", "sample bass", "edit"]);
+  assert.match((await run("sample bas")).lines[0], /did you mean "bass"/);
+  assert.ok((await run("sample")).lines.some((l) => l.startsWith("siren")));
+  assert.deepEqual(complete("sample ar", patch).candidates, ["arpeggio"]);
 });

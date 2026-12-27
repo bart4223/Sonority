@@ -47,10 +47,10 @@ Question: can it play a sequence on its own?
 - [x] Command table as single source (console, help, autocomplete, suggestion)
 - [x] Dark mode by hand: `application.dark` and a "Dark" checkbox
 
-## Phase 6 – Patch files and samples
-- [ ] Save/load patches as JSON, restore on start
-- [ ] Several sample patches
-- [ ] Patch editor with help and live validation
+## Phase 6 – Patch files and samples  (delivered, waiting for test)
+- [x] Save/load patches as JSON, restore on start
+- [x] Several sample patches
+- [x] Patch editor with help and live validation
 
 ## Phase 7 – Wiki
 - [ ] One short GIF per phase, wiki.md

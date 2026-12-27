@@ -71,6 +71,16 @@
   #console .ghost { position:absolute; inset:0; white-space:pre; overflow:hidden; color:var(--muted); opacity:.6; }
   #console .ghost span { visibility:hidden; }
   body.modern #console { border-radius:14px; }
+  #editor { margin-top:10px; padding:8px 10px; background:var(--panel); border:1px solid var(--line); border-radius:4px; }
+  body.modern #editor { border-radius:14px; border-color:transparent; }
+  #editor .bar { display:flex; gap:8px; align-items:center; margin-bottom:6px; }
+  #editor .bar button { padding:3px 10px; }
+  #check { flex:1; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #check.error { color:var(--cable0); }
+  #editor .columns { display:flex; gap:10px; height:230px; }
+  #source { flex:1; min-width:0; resize:none; padding:6px; background:var(--screen); color:var(--ink); border:1px solid var(--line); border-radius:4px; font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre; }
+  #format { width:330px; margin:0; overflow:auto; color:var(--muted); font:11px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; }
+  @media (max-width:800px) { #format { display:none; } }
   body.modern { --bg:#eef0f5; --rack:#dde1ea; --panel:#fff; --line:#cfd4df; }
   body.modern #rack, body.modern .panel, body.modern canvas { border-radius:14px; }
   body.modern .panel { border-color:transparent; box-shadow:0 6px 18px rgb(20 30 60 / .14); }
@@ -106,6 +116,15 @@
     </select>
     <label><input id="fill" type="checkbox" checked> Fill window</label>
   </div>
+  <div class="group" role="group" aria-label="Patch">
+    <span class="caption">Patch</span>
+    <select id="sample" aria-label="Sample patches"><option value="">Samples…</option></select>
+    <button id="save" type="button">Save</button>
+    <button id="load" type="button">Load</button>
+    <button id="editor-toggle" type="button" aria-pressed="false">Editor</button>
+    <label title="Show the last patch again on start"><input id="restore" type="checkbox" checked> Restore</label>
+    <input id="file" type="file" hidden>
+  </div>
   <div class="group" role="group" aria-label="View">
     <span class="caption">View</span>
     <button id="console-toggle" type="button" aria-pressed="false" title="Ctrl+K or ⌘K">Console</button>
@@ -116,6 +135,18 @@
   <span id="status" aria-live="polite">Press Start</span>
 </header>
 <main id="frame"><div id="rack"></div></main>
+<section id="editor" aria-label="Patch editor" hidden>
+  <div class="bar">
+    <button id="apply" type="button">Apply</button>
+    <button id="revert" type="button">Reload from rack</button>
+    <span id="check" aria-live="polite"></span>
+    <button id="editor-close" type="button" aria-label="Close editor">×</button>
+  </div>
+  <div class="columns">
+    <textarea id="source" aria-label="Patch as JSON" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <pre id="format"></pre>
+  </div>
+</section>
 <section id="console" aria-label="Console" hidden>
   <div class="log" aria-live="polite"></div>
   <div class="line"><span>&gt;</span><div class="field"><div class="ghost" aria-hidden="true"></div>

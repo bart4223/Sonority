@@ -71,6 +71,16 @@
   #console .ghost { position:absolute; inset:0; white-space:pre; overflow:hidden; color:var(--muted); opacity:.6; }
   #console .ghost span { visibility:hidden; }
   body.modern #console { border-radius:14px; }
+  #editor { margin-top:10px; padding:8px 10px; background:var(--panel); border:1px solid var(--line); border-radius:4px; }
+  body.modern #editor { border-radius:14px; border-color:transparent; }
+  #editor .bar { display:flex; gap:8px; align-items:center; margin-bottom:6px; }
+  #editor .bar button { padding:3px 10px; }
+  #check { flex:1; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #check.error { color:var(--cable0); }
+  #editor .columns { display:flex; gap:10px; height:230px; }
+  #source { flex:1; min-width:0; resize:none; padding:6px; background:var(--screen); color:var(--ink); border:1px solid var(--line); border-radius:4px; font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre; }
+  #format { width:330px; margin:0; overflow:auto; color:var(--muted); font:11px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; }
+  @media (max-width:800px) { #format { display:none; } }
   body.modern { --bg:#eef0f5; --rack:#dde1ea; --panel:#fff; --line:#cfd4df; }
   body.modern #rack, body.modern .panel, body.modern canvas { border-radius:14px; }
   body.modern .panel { border-color:transparent; box-shadow:0 6px 18px rgb(20 30 60 / .14); }
@@ -106,6 +116,15 @@
     </select>
     <label><input id="fill" type="checkbox" checked> Fill window</label>
   </div>
+  <div class="group" role="group" aria-label="Patch">
+    <span class="caption">Patch</span>
+    <select id="sample" aria-label="Sample patches"><option value="">Samples…</option></select>
+    <button id="save" type="button">Save</button>
+    <button id="load" type="button">Load</button>
+    <button id="editor-toggle" type="button" aria-pressed="false">Editor</button>
+    <label title="Show the last patch again on start"><input id="restore" type="checkbox" checked> Restore</label>
+    <input id="file" type="file" hidden>
+  </div>
   <div class="group" role="group" aria-label="View">
     <span class="caption">View</span>
     <button id="console-toggle" type="button" aria-pressed="false" title="Ctrl+K or ⌘K">Console</button>
@@ -116,6 +135,18 @@
   <span id="status" aria-live="polite">Press Start</span>
 </header>
 <main id="frame"><div id="rack"></div></main>
+<section id="editor" aria-label="Patch editor" hidden>
+  <div class="bar">
+    <button id="apply" type="button">Apply</button>
+    <button id="revert" type="button">Reload from rack</button>
+    <span id="check" aria-live="polite"></span>
+    <button id="editor-close" type="button" aria-label="Close editor">×</button>
+  </div>
+  <div class="columns">
+    <textarea id="source" aria-label="Patch as JSON" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <pre id="format"></pre>
+  </div>
+</section>
 <section id="console" aria-label="Console" hidden>
   <div class="log" aria-live="polite"></div>
   <div class="line"><span>&gt;</span><div class="field"><div class="ghost" aria-hidden="true"></div>
@@ -630,7 +661,7 @@
       y: k[0] * a.y + k[1] * b.y + k[2] * c.y + k[3] * d.y
     };
   }
-  var sample = (curve, steps) => Array.from({ length: steps + 1 }, (_, i) => pointAt(curve, i / steps));
+  var sample = (curve, steps) => Array.from({ length: steps + 1 }, (_2, i) => pointAt(curve, i / steps));
   function length(curve, steps = 40) {
     const p = sample(curve, steps);
     return p.slice(1).reduce((sum, q, i) => sum + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
@@ -781,7 +812,7 @@
     };
     remove.addEventListener("click", removeSelected);
     addEventListener("keydown", (e) => {
-      if (e.target.closest?.("input, select")) return;
+      if (e.target.closest?.("input, select, textarea")) return;
       if (e.key === "Escape") drag = selected = null;
       else if ((e.key === "Delete" || e.key === "Backspace") && selected) {
         e.preventDefault();
@@ -848,6 +879,120 @@
     if (spec.unit === "s") return value < 1 ? `${Math.round(value * 1e3)} ms` : `${value.toFixed(1)} s`;
     if (spec.unit === "Hz") return `${value.toFixed(value < 100 ? 1 : 0)} Hz`;
     return `${Math.round(value * 100)} %`;
+  }
+
+  // src/core/samples.ts
+  var _ = null;
+  var sample2 = (id, name, modules2, cables) => ({
+    id,
+    file: { sonority: 1, name, modules: modules2, cables }
+  });
+  var clock2 = (tempo) => ({ id: "clock1", type: "clock", knobs: { tempo } });
+  var seq = (id, steps) => ({ id, type: "seq", steps });
+  var adsr2 = (id, attack, decay, sustain, release) => ({
+    id,
+    type: "adsr",
+    knobs: { attack, decay, sustain, release }
+  });
+  var vco2 = (id, freq) => ({ id, type: "vco", knobs: { freq } });
+  var vca2 = (id, gain, depth) => ({ id, type: "vca", knobs: { gain, depth } });
+  var scope2 = (time) => ({ id: "scope1", type: "scope", knobs: { time } });
+  var out2 = (id, volume) => ({ id, type: "out", knobs: { volume } });
+  var voice = (wave) => [
+    ["clock1.gate", "seq1.clock"],
+    ["seq1.pitch", "vco1.pitch"],
+    ["seq1.gate", "adsr1.gate"],
+    [`vco1.${wave}`, "vca1.in"],
+    ["adsr1.env", "vca1.cv"],
+    ["vca1.out", "out1.in"],
+    ["vca1.out", "scope1.in"]
+  ];
+  var chain = (wave, tempo, steps, freq, envelope, volume) => [
+    clock2(tempo),
+    seq("seq1", steps),
+    envelope,
+    vco2("vco1", freq),
+    vca2("vca1", 0, 1),
+    scope2(20),
+    out2("out1", volume)
+  ];
+  var samples = [
+    sample2(
+      "first",
+      "First steps",
+      chain("saw", 110, [1, _, 3, 4, _, 6, 4, _, 1, _, 8, 6, _, 4, 3, _], 110, adsr2("adsr1", 5e-3, 0.15, 0.4, 0.2), 0.25),
+      voice("saw")
+    ),
+    sample2(
+      "bass",
+      "Bass line",
+      chain("square", 120, [1, 1, _, 1, 3, _, 1, _, 1, 1, _, 6, _, 4, 3, 2], 55, adsr2("adsr1", 2e-3, 0.08, 0.2, 0.05), 0.2),
+      voice("square")
+    ),
+    sample2(
+      "arpeggio",
+      "Arpeggio",
+      chain("sine", 160, [1, 3, 4, 6, 8, 9, 11, 9, 8, 6, 4, 3, 2, 4, 5, 7], 220, adsr2("adsr1", 2e-3, 0.2, 0.15, 0.6), 0.3),
+      voice("sine")
+    ),
+    sample2(
+      "tremolo",
+      "Tremolo",
+      [vco2("vco1", 220), vco2("lfo1", 5), vca2("vca1", 0.6, 0.4), scope2(100), out2("out1", 0.2)],
+      [["vco1.sine", "vca1.in"], ["lfo1.sine", "vca1.cv"], ["vca1.out", "out1.in"], ["vca1.out", "scope1.in"]]
+    ),
+    sample2(
+      "siren",
+      "Siren",
+      [vco2("lfo1", 0.4), vca2("vca1", 0.15, 0), vco2("vco1", 440), scope2(10), out2("out1", 0.15)],
+      [["lfo1.sine", "vca1.in"], ["vca1.out", "vco1.pitch"], ["vco1.sine", "out1.in"], ["vco1.sine", "scope1.in"]]
+    ),
+    sample2(
+      "duo",
+      "Two voices",
+      [
+        clock2(100),
+        seq("seq1", [1, _, _, _, 4, _, _, _, 3, _, _, _, 2, _, _, _]),
+        seq("seq2", [_, 6, 8, _, _, 9, 8, _, _, 6, 7, _, _, 8, 6, 4]),
+        adsr2("adsr1", 0.01, 0.4, 0.5, 0.3),
+        adsr2("adsr2", 2e-3, 0.1, 0.2, 0.3),
+        vco2("vco1", 110),
+        vco2("vco2", 220),
+        vca2("vca1", 0, 1),
+        vca2("vca2", 0, 1),
+        out2("out1", 0.2),
+        out2("out2", 0.15)
+      ],
+      [
+        ["clock1.gate", "seq1.clock"],
+        ["clock1.gate", "seq2.clock"],
+        ["seq1.pitch", "vco1.pitch"],
+        ["seq2.pitch", "vco2.pitch"],
+        ["seq1.gate", "adsr1.gate"],
+        ["seq2.gate", "adsr2.gate"],
+        ["vco1.saw", "vca1.in"],
+        ["vco2.sine", "vca2.in"],
+        ["adsr1.env", "vca1.cv"],
+        ["adsr2.env", "vca2.cv"],
+        ["vca1.out", "out1.in"],
+        ["vca2.out", "out2.in"]
+      ]
+    )
+  ];
+
+  // src/core/text.ts
+  function distance(a, b) {
+    let row = Array.from({ length: b.length + 1 }, (_2, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  }
+  function meant(word, known) {
+    const [best] = known.map((k) => [distance(word, k), k]).sort((a, b) => a[0] - b[0]);
+    return best && best[0] <= 2 && best[0] > 0 ? `, did you mean "${best[1]}"?` : "";
   }
 
   // src/core/console.ts
@@ -984,11 +1129,11 @@
         return lines.length ? lines : ["The rack is empty"];
       }
     },
-    { name: "start", args: [], required: 0, usage: "start", help: "Start the sound", async run(_, host) {
+    { name: "start", args: [], required: 0, usage: "start", help: "Start the sound", async run(_2, host) {
       await host.play(true);
       return [];
     } },
-    { name: "stop", args: [], required: 0, usage: "stop", help: "Stop the sound", async run(_, host) {
+    { name: "stop", args: [], required: 0, usage: "stop", help: "Stop the sound", async run(_2, host) {
       await host.play(false);
       return [];
     } },
@@ -1016,6 +1161,30 @@
         return [`Dark mode: ${host.dark(wanted)}`];
       }
     },
+    { name: "save", args: ["name"], required: 0, usage: "save [name]", help: "Save the patch as a JSON file", async run([name], host) {
+      return [await host.save(name)];
+    } },
+    { name: "load", args: [], required: 0, usage: "load", help: "Load a patch file", run(_2, host) {
+      host.load();
+      return ["Choose a patch file"];
+    } },
+    {
+      name: "sample",
+      args: ["sample"],
+      required: 0,
+      usage: "sample [name]",
+      help: "List or load sample patches",
+      run([id], host) {
+        if (!id) return samples.map((s) => `${s.id.padEnd(10)}${s.file.name}`);
+        if (!samples.some((s) => s.id === id)) throw new Error(`No sample "${id}"${meant(id, samples.map((s) => s.id))}`);
+        host.sample(id);
+        return [`Loaded ${id}`];
+      }
+    },
+    { name: "edit", args: [], required: 0, usage: "edit", help: "Open the patch editor", run(_2, host) {
+      host.edit();
+      return [];
+    } },
     {
       name: "help",
       args: ["command"],
@@ -1072,6 +1241,8 @@
         return ["packed", "even"];
       case "dark":
         return DARK_MODES;
+      case "sample":
+        return samples.map((s) => s.id);
       case "command":
         return commands.map((c) => c.name);
       default:
@@ -1097,19 +1268,6 @@
     let prefix = texts[0] ?? "";
     for (const text of texts) while (!text.startsWith(prefix)) prefix = prefix.slice(0, -1);
     return prefix;
-  }
-  function distance(a, b) {
-    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-    for (let i = 1; i <= a.length; i++) {
-      const next = [i];
-      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      row = next;
-    }
-    return row[b.length];
-  }
-  function meant(word, known) {
-    const [best] = known.map((k) => [distance(word, k), k]).sort((a, b) => a[0] - b[0]);
-    return best && best[0] <= 2 ? `, did you mean "${best[1]}"?` : "";
   }
 
   // src/ui/console.ts
@@ -1181,6 +1339,206 @@
     });
     print('Type "help" for the commands.', "hints");
     return { focus: () => input.focus() };
+  }
+
+  // src/core/patchfile.ts
+  function toFile(patch2, name, positions) {
+    return {
+      sonority: 1,
+      name,
+      modules: patch2.modules().map(({ id, type, values, data }) => {
+        const module = { id, type: type.type };
+        const knobs = type.params.flatMap((p, i) => p.hidden ? [] : [[p.name, Number(values[i].toPrecision(4))]]);
+        if (knobs.length) module.knobs = Object.fromEntries(knobs);
+        if (type.data) module.steps = data.map((row) => row === REST ? null : row + 1);
+        const at = positions?.get(id);
+        if (at) module.at = [at.x, at.y];
+        return module;
+      }),
+      cables: patch2.cables()
+    };
+  }
+  function stringify(file) {
+    const line = (value) => JSON.stringify(value, null, 1).replace(/\n\s*/g, " ").replace(/\[ /g, "[").replace(/ \]/g, "]");
+    const list = (items) => items.length ? `[
+${items.map((i) => `    ${line(i)}`).join(",\n")}
+  ]` : "[]";
+    return `{
+  "sonority": 1,
+  "name": ${JSON.stringify(file.name)},
+  "modules": ${list(file.modules)},
+  "cables": ${list(file.cables)}
+}
+`;
+  }
+  var isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  function checkPatch(text) {
+    const errors = [];
+    const notes = [];
+    const failed = () => ({ file: null, errors, notes });
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (error) {
+      errors.push(`Not valid JSON: ${error.message}`);
+      return failed();
+    }
+    if (!isObject(json)) {
+      errors.push(`A patch is an object with "sonority", "modules" and "cables"`);
+      return failed();
+    }
+    const unknown = (value, known, where) => {
+      for (const key of Object.keys(value)) if (!known.includes(key)) notes.push(`${where}"${key}" is ignored${meant(key, known)}`);
+    };
+    unknown(json, ["sonority", "name", "modules", "cables"], "");
+    if (json.sonority !== 1) errors.push(`"sonority" must be 1, the version of the format`);
+    if (!Array.isArray(json.modules)) errors.push(`"modules" must be a list`);
+    if (json.cables !== void 0 && !Array.isArray(json.cables)) errors.push(`"cables" must be a list`);
+    const modules2 = [];
+    const outputs = [];
+    const inputs = [];
+    for (const [i, raw] of (Array.isArray(json.modules) ? json.modules : []).entries()) {
+      const where = `modules[${i}]`;
+      if (!isObject(raw)) {
+        errors.push(`${where} must be an object`);
+        continue;
+      }
+      const { id, type: typeName, knobs, steps, at } = raw;
+      unknown(raw, ["id", "type", "knobs", "steps", "at"], `${where}: `);
+      const type = typeof typeName === "string" ? moduleTypes.get(typeName) : void 0;
+      if (!type) errors.push(`${where}: unknown type "${typeName}"${meant(String(typeName), [...moduleTypes.keys()])}`);
+      if (typeof id !== "string" || !/^[a-z][a-z0-9]*$/.test(id)) errors.push(`${where}: "id" needs small letters and digits, e.g. "vco1"`);
+      else if (modules2.some((m) => m.id === id)) errors.push(`${where}: "${id}" is used twice`);
+      if (!type || typeof id !== "string") continue;
+      const module = { id, type: type.type };
+      if (knobs !== void 0 && !isObject(knobs)) errors.push(`${id}: "knobs" must be an object`);
+      for (const [name, value] of Object.entries(isObject(knobs) ? knobs : {})) {
+        const spec = type.params.find((p) => p.name === name && !p.hidden);
+        if (!spec) errors.push(`${id}: no knob "${name}"${meant(name, type.params.map((p) => p.name))}`);
+        else if (typeof value !== "number" || value < spec.min || value > spec.max) errors.push(`${id}.${name} must be ${spec.min} to ${spec.max}`);
+        else (module.knobs ??= {})[name] = value;
+      }
+      if (steps !== void 0) {
+        const isNote = (n) => n === null || Number.isInteger(n) && n >= 1 && n <= SCALE.length;
+        if (!type.data) errors.push(`${id}: a ${type.type} has no "steps"`);
+        else if (!Array.isArray(steps) || steps.length !== STEPS || !steps.every(isNote)) {
+          errors.push(`${id}: "steps" are ${STEPS} entries, each 1 to ${SCALE.length} or null`);
+        } else module.steps = steps;
+      }
+      if (at !== void 0) {
+        if (Array.isArray(at) && at.length === 2 && at.every((n) => typeof n === "number" && n >= 0)) module.at = at;
+        else errors.push(`${id}: "at" is [x, y]`);
+      }
+      modules2.push(module);
+      if (type.type !== "out") outputs.push(...type.outputs.map((o) => `${id}.${o}`));
+      inputs.push(...type.inputs.map((p) => `${id}.${p}`));
+    }
+    const cables = [];
+    for (const [i, raw] of (Array.isArray(json.cables) ? json.cables : []).entries()) {
+      const where = `cables[${i}]`;
+      if (!Array.isArray(raw) || raw.length !== 2) {
+        errors.push(`${where} is ["module.output", "module.input"]`);
+        continue;
+      }
+      const [from, to] = raw.map(String);
+      if (!outputs.includes(from)) errors.push(`${where}: no output "${from}"${meant(from, outputs)}`);
+      else if (!inputs.includes(to)) errors.push(`${where}: no input "${to}"${meant(to, inputs)}`);
+      else if (cables.some(([, used]) => used === to)) errors.push(`${where}: "${to}" already has a cable`);
+      else cables.push([from, to]);
+    }
+    if (errors.length) return failed();
+    return { file: { sonority: 1, name: typeof json.name === "string" ? json.name : "Patch", modules: modules2, cables }, errors, notes };
+  }
+  function toCommands(file) {
+    return [
+      ...file.modules.map(({ id, type }) => ({ op: "add", type, id })),
+      ...file.cables.map(([from, to]) => ({ op: "patch", from, to })),
+      ...file.modules.flatMap(
+        ({ id, steps = [] }) => steps.map((note, step) => ({ op: "step", id, step, value: note === null ? REST : note - 1 }))
+      ),
+      ...file.modules.flatMap(
+        ({ id, knobs = {} }) => Object.entries(knobs).map(([name, value]) => ({ op: "set", target: `${id}.${name}`, value }))
+      )
+    ];
+  }
+  function formatHelp() {
+    return [
+      `"sonority": 1, "name", "modules", "cables"`,
+      `module: id, type, knobs, steps (seq), at [x, y]`,
+      `steps: ${STEPS} entries, 1-${SCALE.length} or null`,
+      `cable: ["vco1.saw", "out1.in"]`,
+      "",
+      ...[...moduleTypes.values()].flatMap((t) => [
+        `${t.type}  in: ${t.inputs.join(", ") || "-"}  out: ${t.type === "out" ? "-" : t.outputs.join(", ") || "-"}`,
+        ...t.params.filter((p) => !p.hidden).map((p) => `  ${p.name} ${p.min}..${p.max}${p.unit ? ` ${p.unit}` : ""}`)
+      ])
+    ];
+  }
+
+  // src/ui/editor.ts
+  var byId = (id) => document.getElementById(id);
+  function patchEditor(host) {
+    const root = byId("editor");
+    const text = byId("source");
+    const status2 = byId("check");
+    const apply = byId("apply");
+    let shown = "";
+    byId("format").textContent = formatHelp().join("\n");
+    function check() {
+      const result = checkPatch(text.value);
+      const { errors, notes } = result;
+      apply.disabled = !result.file;
+      status2.classList.toggle("error", errors.length > 0);
+      const more = errors.length > 1 ? `  (+${errors.length - 1} more)` : "";
+      status2.textContent = errors.length ? errors[0] + more : notes[0] ?? (text.value === shown ? "As in the rack" : "Ready to apply");
+      status2.title = [...errors, ...notes].join("\n");
+      return result;
+    }
+    function reload() {
+      shown = text.value = host.source();
+      check();
+    }
+    text.addEventListener("input", check);
+    byId("revert").addEventListener("click", reload);
+    apply.addEventListener("click", () => {
+      const { file } = check();
+      if (!file) return;
+      host.apply(file);
+      reload();
+    });
+    return {
+      open() {
+        reload();
+        text.setSelectionRange(0, 0);
+        text.scrollTop = 0;
+      },
+      /** Follows the rack, as long as the text is not being edited. */
+      sync() {
+        if (root.hidden || text.value !== shown) return;
+        if (host.source() !== shown) reload();
+      }
+    };
+  }
+
+  // src/ui/files.ts
+  async function saveText(filename, data) {
+    const claude2 = window.claude;
+    if (typeof claude2?.use === "function") {
+      const downloads = await claude2.use("downloads");
+      if (downloads) {
+        try {
+          await downloads.save({ filename, data });
+          return `Saved ${filename}`;
+        } catch (error) {
+          if (error.code === "declined") return "Not saved";
+          throw new Error(`Saving failed: ${error.message}`);
+        }
+      }
+    }
+    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    Object.assign(document.createElement("a"), { href: url, download: filename }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1e4);
+    return `Saved ${filename}`;
   }
 
   // src/ui/knob.ts
@@ -1396,18 +1754,18 @@
       refit();
     }
     function arrangeAll() {
-      const byId2 = new Map(panels().map((p) => [idOf(p), p]));
-      const sizes = flowOrder([...byId2.keys()], cables()).map((id) => ({
+      const byId3 = new Map(panels().map((p) => [idOf(p), p]));
+      const sizes = flowOrder([...byId3.keys()], cables()).map((id) => ({
         id,
-        width: byId2.get(id).offsetWidth,
-        height: byId2.get(id).offsetHeight
+        width: byId3.get(id).offsetWidth,
+        height: byId3.get(id).offsetHeight
       }));
       const { width, height } = view();
       zoom(fill2 ? fitScale(sizes, width, height, CABLE_ROOM) : 1);
       const positioned = even ? spread(sizes, rack2.clientWidth, height / scale, CABLE_ROOM) : arrange(sizes, rack2.clientWidth);
       for (const [id, position] of positioned) {
         positions.set(id, position);
-        put(byId2.get(id), position);
+        put(byId3.get(id), position);
       }
       moved = false;
       fit();
@@ -1455,7 +1813,13 @@
       update();
     };
     const setEven = (on) => even = on;
-    return { place, arrange: arrangeAll, movable, setFill, setEven, forget: (id) => positions.delete(id) };
+    const placed = () => moved ? positions : void 0;
+    function restore2(to) {
+      positions.clear();
+      for (const [id, position] of to) positions.set(id, position);
+      moved = to.size > 0;
+    }
+    return { place, arrange: arrangeAll, movable, setFill, setEven, placed, restore: restore2, forget: (id) => positions.delete(id) };
   }
 
   // src/ui/widgets.ts
@@ -1495,7 +1859,7 @@
         node.append(cell);
       }
     }
-    columns.forEach((_, step) => update(step));
+    columns.forEach((_2, step) => update(step));
     let now = -1;
     const show = (step) => {
       if (step === now) return;
@@ -1507,13 +1871,14 @@
   }
 
   // src/ui/main.ts
-  var byId = (id) => document.getElementById(id);
-  var button = byId("power");
-  var modern = byId("modern");
-  var rack = byId("rack");
-  var shell = byId("console");
-  var below = () => 20 + (shell.hidden ? 0 : shell.offsetHeight + 10);
-  var layout = panelLayout(byId("frame"), rack, () => patch.cables(), below);
+  var byId2 = (id) => document.getElementById(id);
+  var button = byId2("power");
+  var modern = byId2("modern");
+  var rack = byId2("rack");
+  var shell = byId2("console");
+  var editorShell = byId2("editor");
+  var below = () => [editorShell, shell].reduce((sum, e) => sum + (e.hidden ? 0 : e.offsetHeight + 10), 20);
+  var layout = panelLayout(byId2("frame"), rack, () => patch.cables(), below);
   var patch = new Patch(48e3);
   var engine = null;
   var playing = false;
@@ -1526,7 +1891,7 @@
     patch.apply(command);
     engine?.send(command);
   }
-  var status = (text) => byId("status").textContent = text;
+  var status = (text) => byId2("status").textContent = text;
   function element(tag, className = "", text = "") {
     const node = document.createElement(tag);
     node.className = className;
@@ -1667,26 +2032,11 @@
   }
   button.addEventListener("click", () => void play(!playing).catch(() => {
   }));
-  for (const type of ["clock", "seq", "adsr", "vco", "vca", "scope", "out"]) {
-    run({ op: "add", type, id: `${type}1` });
-  }
-  for (const [target, value] of [["vco1.freq", 110], ["vca1.gain", 0], ["vca1.depth", 1], ["out1.volume", 0.25]]) {
-    run({ op: "set", target, value });
-  }
-  for (const [from, to] of [
-    ["clock1.gate", "seq1.clock"],
-    ["seq1.pitch", "vco1.pitch"],
-    ["seq1.gate", "adsr1.gate"],
-    ["vco1.saw", "vca1.in"],
-    ["adsr1.env", "vca1.cv"],
-    ["vca1.out", "out1.in"],
-    ["vca1.out", "scope1.in"]
-  ]) {
-    run({ op: "patch", from, to });
-  }
+  var patchName = samples[0].file.name;
+  toCommands(samples[0].file).forEach(run);
   buildRack();
   layout.arrange();
-  byId("arrange").addEventListener("click", () => layout.arrange());
+  byId2("arrange").addEventListener("click", () => layout.arrange());
   document.querySelectorAll("[data-add]").forEach((add) => {
     add.addEventListener("click", () => addModule(add.dataset.add));
   });
@@ -1720,12 +2070,12 @@
   if (typeof claude?.use === "function") claude.use("desktop").then(async (desktop) => {
     desktop?.app?.dock.setIcon(icon).catch(console.error);
     if (await desktop?.install?.state() !== "available") return;
-    const install = byId("install");
+    const install = byId2("install");
     install.hidden = false;
     install.addEventListener("click", () => void desktop.install.request());
   }).catch(() => {
   });
-  var fill = byId("fill");
+  var fill = byId2("fill");
   try {
     fill.checked = localStorage.getItem("sonority.fill") !== "0";
   } catch {
@@ -1738,7 +2088,7 @@
     } catch {
     }
   });
-  var spacing = byId("spacing");
+  var spacing = byId2("spacing");
   try {
     if (localStorage.getItem("sonority.spacing") === "even") spacing.value = "even";
   } catch {
@@ -1762,6 +2112,10 @@
     remove: removeModule,
     play,
     dark: (mode) => setDark(mode),
+    save,
+    load: () => picker.click(),
+    sample: loadSample,
+    edit: () => showEditor(true),
     arrange(mode) {
       if (mode) {
         spacing.value = mode;
@@ -1769,7 +2123,7 @@
       } else layout.arrange();
     }
   });
-  var toggle = byId("console-toggle");
+  var toggle = byId2("console-toggle");
   function showConsole(on) {
     shell.hidden = !on;
     toggle.setAttribute("aria-pressed", String(on));
@@ -1783,7 +2137,7 @@
       showConsole(shell.hidden === true);
     } else if (e.key === "Escape" && !shell.hidden && shell.contains(e.target)) showConsole(false);
   });
-  var dark = byId("dark");
+  var dark = byId2("dark");
   var system = matchMedia("(prefers-color-scheme: dark)");
   var darkMode = "auto";
   try {
@@ -1807,6 +2161,90 @@
   system.addEventListener("change", shade);
   dark.addEventListener("change", () => setDark(dark.checked ? "on" : "off"));
   shade();
+  var STORED = "sonority.patch";
+  function current() {
+    return toFile(patch, patchName, layout.placed());
+  }
+  function load(file) {
+    for (const { id } of patch.modules()) {
+      run({ op: "remove", id });
+    }
+    toCommands(file).forEach(run);
+    for (const { id, type } of patch.modules()) {
+      if (type.type === "out") run({ op: "set", target: `${id}.on`, value: playing ? 1 : 0 });
+    }
+    patchName = file.name;
+    layout.restore(new Map(file.modules.flatMap((m) => m.at ? [[m.id, { x: m.at[0], y: m.at[1] }]] : [])));
+    rebuildRack();
+    layout.setFill(fill.checked);
+    status(`Loaded "${file.name}"`);
+  }
+  function loadSample(id) {
+    load(samples.find((s) => s.id === id).file);
+  }
+  async function save(name) {
+    if (name) patchName = name;
+    const filename = `${patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch"}.json`;
+    const result = await saveText(filename, stringify(current()));
+    status(result);
+    return result;
+  }
+  var picker = byId2("file");
+  picker.addEventListener("change", async () => {
+    const chosen = picker.files?.[0];
+    picker.value = "";
+    if (!chosen) return;
+    const text = await chosen.text();
+    const { file, errors } = checkPatch(text);
+    if (file) load(file);
+    else status(`${chosen.name}: ${errors[0]}`);
+  });
+  byId2("load").addEventListener("click", () => picker.click());
+  byId2("save").addEventListener("click", () => void save().catch((error) => status(String(error.message))));
+  var choose = byId2("sample");
+  for (const { id, file } of samples) choose.append(new Option(file.name, id));
+  choose.addEventListener("change", () => {
+    if (choose.value) loadSample(choose.value);
+    choose.value = "";
+  });
+  var editor = patchEditor({ source: () => stringify(current()), apply: load });
+  var editorToggle = byId2("editor-toggle");
+  function showEditor(on) {
+    editorShell.hidden = !on;
+    editorToggle.setAttribute("aria-pressed", String(on));
+    if (on) editor.open();
+    layout.setFill(fill.checked);
+  }
+  editorToggle.addEventListener("click", () => showEditor(editorShell.hidden === true));
+  byId2("editor-close").addEventListener("click", () => showEditor(false));
+  var restore = byId2("restore");
+  var stored = "";
+  try {
+    restore.checked = localStorage.getItem("sonority.restore") !== "0";
+    if (restore.checked) {
+      const { file } = checkPatch(localStorage.getItem(STORED) ?? "");
+      if (file) load(file);
+    }
+  } catch {
+  }
+  restore.addEventListener("change", () => {
+    try {
+      localStorage.setItem("sonority.restore", restore.checked ? "1" : "0");
+    } catch {
+    }
+  });
+  function keep() {
+    editor.sync();
+    const text = stringify(current());
+    if (text === stored) return;
+    try {
+      localStorage.setItem(STORED, text);
+      stored = text;
+    } catch {
+    }
+  }
+  setInterval(keep, 500);
+  addEventListener("pagehide", keep);
 })();
 </script>
 </body>

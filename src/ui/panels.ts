@@ -144,5 +144,14 @@ export function panelLayout(frame: HTMLElement, rack: HTMLElement, cables: () =>
   /** Only says how to arrange, the caller decides when. */
   const setEven = (on: boolean) => (even = on);
 
-  return { place, arrange: arrangeAll, movable, setFill, setEven, forget: (id: string) => positions.delete(id) };
+  /** Where the modules are, as long as the user decides that. */
+  const placed = (): ReadonlyMap<string, Position> | undefined => (moved ? positions : undefined);
+  /** Takes over positions from a file for the next build of the rack; none: arrange. */
+  function restore(to: ReadonlyMap<string, Position>): void {
+    positions.clear();
+    for (const [id, position] of to) positions.set(id, position);
+    moved = to.size > 0;
+  }
+
+  return { place, arrange: arrangeAll, movable, setFill, setEven, placed, restore, forget: (id: string) => positions.delete(id) };
 }

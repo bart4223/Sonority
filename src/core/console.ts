@@ -4,6 +4,8 @@ import type { ParamSpec } from "./module.ts";
 import { moduleTypes } from "./modules/index.ts";
 import { REST, SCALE, STEPS } from "./modules/sequencer.ts";
 import { formatValue } from "./scale.ts";
+import { samples } from "./samples.ts";
+import { meant } from "./text.ts";
 
 /** What the console needs from the app. */
 export type Host = {
@@ -16,6 +18,12 @@ export type Host = {
   arrange(mode?: "packed" | "even"): void;
   /** Without a mode: the other of light and dark. Returns what is set now. */
   dark(mode?: DarkMode): string;
+  /** Offers the patch as a JSON file. */
+  save(name?: string): Promise<string> | string;
+  /** Opens the file dialog. */
+  load(): void;
+  sample(id: string): void;
+  edit(): void;
 };
 
 export type DarkMode = "on" | "off" | "auto";
@@ -24,7 +32,7 @@ const DARK_MODES: string[] = ["on", "off", "auto"];
 export type Reply = { ok: boolean; lines: string[]; clear?: boolean };
 
 /** What an argument can be, decides what is offered for completion. */
-type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "step" | "note" | "mode" | "dark" | "command";
+type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "step" | "note" | "mode" | "dark" | "sample" | "command";
 
 type Entry = {
   name: string;
@@ -165,6 +173,18 @@ export const commands: Entry[] = [
       return [`Dark mode: ${host.dark(wanted as DarkMode | undefined)}`];
     },
   },
+  { name: "save", args: ["name"], required: 0, usage: "save [name]", help: "Save the patch as a JSON file", async run([name], host) { return [await host.save(name)]; } },
+  { name: "load", args: [], required: 0, usage: "load", help: "Load a patch file", run(_, host) { host.load(); return ["Choose a patch file"]; } },
+  {
+    name: "sample", args: ["sample"], required: 0, usage: "sample [name]", help: "List or load sample patches",
+    run([id], host) {
+      if (!id) return samples.map((s) => `${s.id.padEnd(10)}${s.file.name}`);
+      if (!samples.some((s) => s.id === id)) throw new Error(`No sample "${id}"${meant(id, samples.map((s) => s.id))}`);
+      host.sample(id);
+      return [`Loaded ${id}`];
+    },
+  },
+  { name: "edit", args: [], required: 0, usage: "edit", help: "Open the patch editor", run(_, host) { host.edit(); return []; } },
   {
     name: "help", args: ["command"], required: 0, usage: "help [command]", help: "Show this help",
     run([name]) {
@@ -214,6 +234,7 @@ function candidatesFor(kind: Kind, patch: Patch): string[] {
     case "seq": return all.filter((m) => m.type.data).map((m) => m.id);
     case "mode": return ["packed", "even"];
     case "dark": return DARK_MODES;
+    case "sample": return samples.map((s) => s.id);
     case "command": return commands.map((c) => c.name);
     default: return []; // names and numbers are up to the user
   }
@@ -242,20 +263,4 @@ export function commonPrefix(texts: string[]): string {
   let prefix = texts[0] ?? "";
   for (const text of texts) while (!text.startsWith(prefix)) prefix = prefix.slice(0, -1);
   return prefix;
-}
-
-/** Edits needed to turn one word into the other (Levenshtein). */
-function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
-  }
-  return row[b.length];
-}
-
-function meant(word: string, known: string[]): string {
-  const [best] = known.map((k) => [distance(word, k), k] as const).sort((a, b) => a[0] - b[0]);
-  return best && best[0] <= 2 ? `, did you mean "${best[1]}"?` : "";
 }

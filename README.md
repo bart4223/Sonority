@@ -88,6 +88,19 @@ list
 `help` shows all commands. Tab completes, → takes the grey suggestion, ↑ and ↓ repeat earlier lines.
 One table in `src/core/console.ts` is the source for running, help, completion and suggestions.
 
+## Patches
+- **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices
+- **Save** and **Load** write and read a patch as a JSON file
+- **Editor** shows the rack as JSON, checks it while you type and applies it
+- **Restore** brings back the last patch on start (kept by the browser or app on this computer)
+- Console: `save [name]`, `load`, `sample [name]`, `edit`
+
+```json
+{ "sonority": 1, "name": "Beep",
+  "modules": [ { "id": "vco1", "type": "vco", "knobs": { "freq": 440 } }, { "id": "out1", "type": "out" } ],
+  "cables": [ ["vco1.sine", "out1.in"] ] }
+```
+
 ## Glossary
 | Term | Meaning |
 |---|---|

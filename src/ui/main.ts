@@ -4,6 +4,10 @@ import { createEngine, type Engine } from "./engine.ts";
 import { drawIcon } from "./icon.ts";
 import { cableLayer } from "./cables.ts";
 import { consoleView } from "./console.ts";
+import { patchEditor } from "./editor.ts";
+import { saveText } from "./files.ts";
+import { checkPatch, stringify, toCommands, toFile, type PatchFile } from "../core/patchfile.ts";
+import { samples } from "../core/samples.ts";
 import type { DarkMode } from "../core/console.ts";
 import { knob } from "./knob.ts";
 import { panelLayout } from "./panels.ts";
@@ -14,8 +18,9 @@ const button = byId<HTMLButtonElement>("power");
 const modern = byId<HTMLInputElement>("modern");
 const rack = byId("rack");
 const shell = byId("console");
-/** Height used under the rack: page margin and, if open, the console. */
-const below = () => 20 + (shell.hidden ? 0 : shell.offsetHeight + 10);
+/** Height used under the rack: page margin and whatever is open there. */
+const editorShell = byId("editor");
+const below = () => [editorShell, shell].reduce((sum, e) => sum + (e.hidden ? 0 : e.offsetHeight + 10), 20);
 const layout = panelLayout(byId("frame"), rack, () => patch.cables(), below);
 
 /** Mirror of the patch in the worklet, for display and to fill a new engine. */
@@ -186,24 +191,9 @@ async function play(on: boolean): Promise<void> {
 }
 button.addEventListener("click", () => void play(!playing).catch(() => {}));
 
-// default rack: plays the sequence as soon as Start is pressed
-for (const type of ["clock", "seq", "adsr", "vco", "vca", "scope", "out"]) {
-  run({ op: "add", type, id: `${type}1` });
-}
-for (const [target, value] of [["vco1.freq", 110], ["vca1.gain", 0], ["vca1.depth", 1], ["out1.volume", 0.25]] as const) {
-  run({ op: "set", target, value });
-}
-for (const [from, to] of [
-  ["clock1.gate", "seq1.clock"],
-  ["seq1.pitch", "vco1.pitch"],
-  ["seq1.gate", "adsr1.gate"],
-  ["vco1.saw", "vca1.in"],
-  ["adsr1.env", "vca1.cv"],
-  ["vca1.out", "out1.in"],
-  ["vca1.out", "scope1.in"],
-]) {
-  run({ op: "patch", from, to });
-}
+/** Name of the loaded patch, used for files. */
+let patchName = samples[0].file.name;
+toCommands(samples[0].file).forEach(run); // the rack of the very first start
 buildRack();
 layout.arrange();
 byId("arrange").addEventListener("click", () => layout.arrange());
@@ -290,6 +280,10 @@ const terminal = consoleView(shell, {
   remove: removeModule,
   play,
   dark: (mode) => setDark(mode),
+  save,
+  load: () => picker.click(),
+  sample: loadSample,
+  edit: () => showEditor(true),
   arrange(mode) {
     if (mode) {
       spacing.value = mode;
@@ -335,3 +329,96 @@ function setDark(mode: DarkMode = dark.checked ? "off" : "on"): string {
 system.addEventListener("change", shade);
 dark.addEventListener("change", () => setDark(dark.checked ? "on" : "off"));
 shade();
+
+// Patches: files, samples, editor and the last session.
+const STORED = "sonority.patch";
+
+function current(): PatchFile {
+  return toFile(patch, patchName, layout.placed());
+}
+
+/** Replaces the whole rack with a checked patch. */
+function load(file: PatchFile): void {
+  for (const { id } of patch.modules()) {
+    run({ op: "remove", id });
+  }
+  toCommands(file).forEach(run);
+  for (const { id, type } of patch.modules()) {
+    if (type.type === "out") run({ op: "set", target: `${id}.on`, value: playing ? 1 : 0 });
+  }
+  patchName = file.name;
+  layout.restore(new Map(file.modules.flatMap((m) => (m.at ? [[m.id, { x: m.at[0], y: m.at[1] }] as const] : []))));
+  rebuildRack();
+  layout.setFill(fill.checked); // zoom for the new set of modules
+  status(`Loaded "${file.name}"`);
+}
+
+function loadSample(id: string): void {
+  load(samples.find((s) => s.id === id)!.file);
+}
+
+async function save(name?: string): Promise<string> {
+  if (name) patchName = name;
+  const filename = `${patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch"}.json`;
+  const result = await saveText(filename, stringify(current()));
+  status(result);
+  return result;
+}
+
+const picker = byId<HTMLInputElement>("file"); // no filter: the Mac dialog would grey files out
+picker.addEventListener("change", async () => {
+  const chosen = picker.files?.[0];
+  picker.value = "";
+  if (!chosen) return;
+  const text = await chosen.text();
+  const { file, errors } = checkPatch(text);
+  if (file) load(file);
+  else status(`${chosen.name}: ${errors[0]}`);
+});
+byId("load").addEventListener("click", () => picker.click());
+byId("save").addEventListener("click", () => void save().catch((error) => status(String(error.message))));
+
+const choose = byId<HTMLSelectElement>("sample");
+for (const { id, file } of samples) choose.append(new Option(file.name, id));
+choose.addEventListener("change", () => {
+  if (choose.value) loadSample(choose.value);
+  choose.value = "";
+});
+
+const editor = patchEditor({ source: () => stringify(current()), apply: load });
+const editorToggle = byId<HTMLButtonElement>("editor-toggle");
+function showEditor(on: boolean): void {
+  editorShell.hidden = !on;
+  editorToggle.setAttribute("aria-pressed", String(on));
+  if (on) editor.open();
+  layout.setFill(fill.checked);
+}
+editorToggle.addEventListener("click", () => showEditor(editorShell.hidden === true));
+byId("editor-close").addEventListener("click", () => showEditor(false));
+
+const restore = byId<HTMLInputElement>("restore");
+let stored = "";
+try {
+  restore.checked = localStorage.getItem("sonority.restore") !== "0";
+  if (restore.checked) {
+    const { file } = checkPatch(localStorage.getItem(STORED) ?? "");
+    if (file) load(file);
+  }
+} catch {}
+restore.addEventListener("change", () => {
+  try {
+    localStorage.setItem("sonority.restore", restore.checked ? "1" : "0");
+  } catch {}
+});
+/** Keeps the last patch, also while restoring is switched off. */
+function keep(): void {
+  editor.sync();
+  const text = stringify(current());
+  if (text === stored) return;
+  try {
+    localStorage.setItem(STORED, text);
+    stored = text;
+  } catch {}
+}
+setInterval(keep, 500);
+addEventListener("pagehide", keep);
