@@ -14,7 +14,7 @@ Question: does an AudioWorklet run in the artifact and in the Mac app?
 - [x] Test in browser, artifact and Mac app: clean tone, worklet loads via blob URL
 - Done when: a clean tone plays in all three. If not: decide on another audio route first.
 
-## Phase 2 – Core  (delivered, waiting for test)
+## Phase 2 – Core  (done)
 Question: does the module model hold up?
 - [x] Remove the loading fallbacks (data URL, `worklet.js`), blob URL is enough (data URL kept for the locally opened file)
 - [x] Module definition (inputs, outputs, parameters, process)

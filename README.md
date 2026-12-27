@@ -69,6 +69,7 @@ The same commands describe what the buttons and cables do.
 |---|---|
 | VCO | Voltage Controlled Oscillator: the sound source. A voltage at `pitch` changes its frequency. |
 | VCA | Voltage Controlled Amplifier: makes a signal louder or quieter, controlled by a voltage at `cv`. |
+| Out | Output module: the way to the speakers. Takes a signal at `in`, sets the volume and limits it to ±5 V. |
 | LFO | Low Frequency Oscillator: a very slow oscillator that modulates other modules, e.g. for tremolo. |
 | CV | Control Voltage: a signal that controls a module instead of being heard. |
 | Gate | A signal that is either on or off, e.g. "a key is held". |
