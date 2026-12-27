@@ -74,7 +74,7 @@ Question: can it play a sequence on its own?
 - [x] Chord samples
 
 ## Phase 11 – Wiki (delivered, waiting for test)
-- [x] One short GIF per phase, wiki.md
+- [x] One short GIF per phase, GitHub wiki
 - [x] Sound clips for the phases you can hear
 - [x] `tools/make_gifs.py` and `tools/make_sounds.ts` kept in the project
 

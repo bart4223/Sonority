@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The wiki pictures: one short GIF per phase, shot from dist/Sonority.html.
+images/SonorityR0.gif is phase 1, R1 is phase 2 and so on; images/title.png shows the whole app.
 
     npm run build && npm run gifs            all of them
     python3 tools/make_gifs.py 3 8           only phase 3 and 8
@@ -19,7 +20,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = (ROOT / "dist" / "Sonority.html").as_uri()
-OUT = ROOT / "wiki"
+OUT = ROOT / "images"
 SIZE = (640, 480)
 VIEW = 800  # width of the window, 4:3; larger than the picture so that text stays readable
 WIDE = {6: 1100, 7: 1100, 8: 1040, 9: 960, 10: 1040}  # phases with more modules need more room
@@ -250,7 +251,7 @@ SCENES = [first_sound, core, cables, move, console, patches, modules, playing, c
 
 
 def title_picture(browser):
-    """wiki/title.png: the whole app with its toolbar."""
+    """images/title.png: the whole app with its toolbar."""
     context = browser.new_context(viewport={"width": 1280, "height": 800})
     page = context.new_page()
     page.goto(APP)
@@ -292,7 +293,7 @@ def main():
             SCENES[number - 1](scene)
             if errors:
                 raise RuntimeError(f"phase {number}: {errors}")
-            path = OUT / f"phase{number}.gif"
+            path = OUT / f"SonorityR{number - 1}.gif"
             scene.save(path)
             print(f"{path.name}: {len(scene.frames)} frames, {path.stat().st_size / 1e6:.2f} MB")
             context.close()

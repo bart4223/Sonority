@@ -3,43 +3,50 @@
 A modular synthesizer in the style of a Eurorack, built as a single-page app by Bart4223.
 Every module is a panel with knobs and jacks. Cables and console commands connect them.
 
-It is meant as an **instrument to play**. It started as a lab: each phase answered a question, and
-the answer could change what came next. The [wiki](wiki/wiki.md) shows the phases in pictures and sound.
+It is meant as an **instrument to play**. The [wiki](https://github.com/bart4223/sonority/wiki) shows
+in pictures and sound how it grew.
 
-## Goals
-- Be an instrument to play
-- Build sound synthesis from small modules that can be understood and tested on their own
-- Make patching visible (cables) and scriptable (console)
-- Look and feel like Grids, Clocks and Curves
+![Sonority](images/title.png)
 
-## Not (yet) goals
-- Emulating real hardware modules or analog circuits
-- Plugin formats (AU/VST), DAW integration
+## Quick start
+1. Open `dist/Sonority.html` in a browser. It is a single file and needs no server.
+2. Load **Play me** from **Samples**.
+3. Play on the keys with the mouse or the row `A S D F G H J K L ;`.
 
-## Cables
-Cables are splines, taken over from [Splines2](https://github.com/bart4223/Splines2). Each one is a
-single cubic Bézier from jack to jack; both handles point down, so longer cables sag more:
+**Start** runs and stops the sound. Some samples, like **Acid line** or **Little band**, play on their own.
 
-```ts
-const sag = 40 + 0.25 * Math.hypot(b.x - a.x, b.y - a.y);
-g.moveTo(a.x, a.y);
-g.bezierCurveTo(a.x, a.y + sag, b.x, b.y + sag, b.x, b.y);
-```
+## Playing
+Load the sample **Play me**, or add a **Keyboard** and patch `pitch` to a VCO and `gate` to an ADSR.
+With the VCO at 131 Hz the left key is a C.
 
-- Picking: the cable with the smallest distance to the pointer is the one to replug or remove
-- Plugging: the sag swings briefly and settles with an easing curve
-- Signal flow: a dot moves along the cable at constant speed (arc length), like the ship in Splines2
-- The geometry lives in `src/core` and is tested without DOM
+- **Mouse or finger:** click or slide over the keys
+- **Computer keyboard:** the row `A S D F G H J K L ;` plays the white keys, the row above the black ones.
+  The keys are used by their position, the labels on the panel follow your keyboard layout.
+  `Z` / `X` (on a German keyboard `Y` / `X`) change the octave.
+- **MIDI:** connect a keyboard and press **MIDI**. C3 is the left key. It needs a browser with Web MIDI
+  (Chrome) and `dist/Sonority.html`. The artifact offers no MIDI permission, so expect it to be blocked there.
+- With one voice (the default) the key pressed last wins. `glide` slides from note to note.
+- `voices` 2 to 8 plays chords, see [Polyphony](#polyphony)
 
-## Build
-```
-npm install
-npm test        # core tests
-npm run check   # type check
-npm run build   # dist/Sonority.html
-npm run gifs    # wiki pictures (needs Python with playwright and pillow)
-npm run sounds  # wiki sound clips (needs ffmpeg)
-```
+A key starts the sound if it is stopped.
+
+### Polyphony
+Set `voices` on the Keyboard (console: `set keys1.voices 6`) or load **Chord pad** or **Chord organ**.
+The patch is made once; every module behind the keyboard then exists once per voice, shown as `×6`
+behind its name.
+
+- Delay, Reverb, Scope and Out exist only once and get all voices added up
+- Modules that the keyboard does not reach (an LFO, a drone) exist once and feed every voice. Mixed into a
+  per-voice mixer, a drone therefore gets louder with every voice
+- A new note takes the voice that was released longest ago; if all keys are still held it takes the oldest
+  one (voice stealing). A stolen note comes back when a voice is free and its key is still down
+- A chord needs `gate → ADSR → VCA` in the patch. Without it, voices that play nothing are heard as well
+- More voices add up: turn down the volume of Out if a chord distorts
+
+### Recording
+**Record** writes down what you hear, up to 10 minutes; press it again (or **Stop**) to save it as a
+16 bit mono WAV file. In the artifact the file comes inside a ZIP. If you decline the download,
+**Save recording** offers it again. Console: `record [on|off]`, `midi`.
 
 ## Patching
 - Drag from jack to jack, or click one and then the other (keyboard: Enter on both)
@@ -48,6 +55,27 @@ npm run sounds  # wiki sound clips (needs ffmpeg)
 - Add modules with the buttons at the top, remove them with the × in their title (their cables go too)
 - Move modules by their title (or with the arrow keys), **Arrange** tidies up along the signal flow
 - Knobs: drag up and down, Shift for fine, mouse wheel, arrow keys, double click to reset
+
+### Rack
+All modules have the same height, as in a Eurorack.
+Arrange has two modes: "Packed" puts the modules close together, "Even spacing" leaves the same space between them.
+"Fill window" zooms the whole rack (75 % to 220 %) so that the modules use the window. Until a module is
+moved by hand, they are also arranged anew when the window or the set of modules changes.
+**Dark** and **Modern look** change the appearance.
+
+### Console
+Open it with the **Console** button or Ctrl+K / ⌘K, close it with Escape.
+```
+add vco lead
+patch lead.square out1.in
+set lead.freq 220hz
+set out1.volume 20%
+step seq1 3 -
+list
+```
+`application.dark on|off|auto` switches dark mode (also the **Dark** checkbox), `auto` follows the system.
+`help` shows all commands. Tab completes, → takes the grey suggestion, ↑ and ↓ repeat earlier lines.
+One table in `src/core/console.ts` is the source for running, help, completion and suggestions.
 
 ## Modules
 | Module | Inputs | Outputs | Knobs |
@@ -71,13 +99,18 @@ npm run sounds  # wiki sound clips (needs ffmpeg)
 
 `depth` of the VCF sets how far a voltage at `cutoff` moves the filter: at 100 % one volt is one octave.
 
-## Quantizer
+### Sequencer
+`clock1.gate → seq1.clock`, `seq1.pitch → vco1.pitch`, `seq1.gate → adsr1.gate`, `adsr1.env → vca1.cv`.
+The grid has 16 steps (sixteenth notes) and one note per step. Its rows are two octaves of the minor
+pentatonic scale above the frequency of the VCO.
+
+### Quantizer
 Snaps the voltage at `in` to the nearest note of a scale: `chromatic`, `major`, `minor`, `penta`,
 `minorpenta` or `blues`, starting at `root`. `change` sends a short gate for every new note, for an envelope.
 `lfo1.tri → quant1.in`, `quant1.out → vco1.pitch`, `quant1.change → adsr1.gate`.
 Console: `set quant1.scale minor`, `set quant1.root d#`.
 
-## Curve
+### Curve
 A function `y = f(x)` as sound, written as in [Curves2](https://github.com/bart4223/Curves2).
 x runs from 0 to 2π.
 
@@ -90,88 +123,13 @@ x runs from 0 to 2π.
 
 The waveform has no band limit: jumps and high terms cause aliasing at high notes.
 
-## Playing
-Load the sample **Play me**, or add a **Keyboard** and patch `pitch` to a VCO and `gate` to an ADSR.
-With the VCO at 131 Hz the left key is a C.
-
-- **Mouse or finger:** click or slide over the keys
-- **Computer keyboard:** the row `A S D F G H J K L ;` plays the white keys, the row above the black ones.
-  The keys are used by their position, the labels on the panel follow your keyboard layout.
-  `Z` / `X` (on a German keyboard `Y` / `X`) change the octave.
-- **MIDI:** connect a keyboard and press **MIDI**. C3 is the left key. It needs a browser with Web MIDI
-  (Chrome) and `dist/Sonority.html`. The artifact offers no MIDI permission, so expect it to be blocked there.
-- With one voice (the default) the key pressed last wins. `glide` slides from note to note.
-- `voices` 2 to 8 plays chords, see [Polyphony](#polyphony)
-
-A key starts the sound if it is stopped.
-
-## Polyphony
-Set `voices` on the Keyboard (console: `set keys1.voices 6`) or load **Chord pad** or **Chord organ**.
-The patch is made once; every module behind the keyboard then exists once per voice, shown as `×6`
-behind its name.
-
-- Delay, Reverb, Scope and Out exist only once and get all voices added up
-- Modules that the keyboard does not reach (an LFO, a drone) exist once and feed every voice. Mixed into a
-  per-voice mixer, a drone therefore gets louder with every voice
-- A new note takes the voice that was released longest ago; if all keys are still held it takes the oldest
-  one (voice stealing). A stolen note comes back when a voice is free and its key is still down
-- A chord needs `gate → ADSR → VCA` in the patch. Without it, voices that play nothing are heard as well
-- More voices add up: turn down the volume of Out if a chord distorts
-
-## Recording
-**Record** writes down what you hear, up to 10 minutes; press it again (or **Stop**) to save it as a
-16 bit mono WAV file. In the artifact the file comes inside a ZIP. If you decline the download,
-**Save recording** offers it again. Console: `record [on|off]`, `midi`.
-
-## Sequencer
-`clock1.gate → seq1.clock`, `seq1.pitch → vco1.pitch`, `seq1.gate → adsr1.gate`, `adsr1.env → vca1.cv`.
-The grid has 16 steps (sixteenth notes) and one note per step. Its rows are two octaves of the minor
-pentatonic scale above the frequency of the VCO.
-
-## Rack
-All modules have the same height, as in a Eurorack.
-Arrange has two modes: "Packed" puts the modules close together, "Even spacing" leaves the same space between them.
-"Fill window" zooms the whole rack (75 % to 220 %) so that the modules use the window. Until a module is
-moved by hand, they are also arranged anew when the window or the set of modules changes.
-
-## Signal model
-- One signal type: audio, CV and gate are all numbers per sample, so anything can be patched anywhere
-- Internal scale in volts, like Eurorack: audio about ±5 V, gate 0/5 V, pitch 1 V/octave
-- An input takes one cable, an output can feed many
-- Feedback loops are allowed and delayed by exactly one sample
-
-## Architecture
-```
-src/core      modules, patch graph, DSP, patch files (no DOM, no Web Audio, tested with node:test)
-src/worklets  AudioWorklet: runs the whole patch graph in one processor
-src/ui        rack, panels, cables, console
-dist/Sonority.html   single file built with esbuild
-samples/      patch files to load
-wiki/         wiki.md with one GIF per phase and sound clips
-tools/        scripts that make them
-```
-TypeScript throughout. The UI sends changes (add module, patch, set value) to the worklet as
-messages; the worklet sends scope and meter data back. No allocations in the per-sample loop.
-
-## Console
-Open it with the **Console** button or Ctrl+K / ⌘K, close it with Escape.
-```
-add vco lead
-patch lead.square out1.in
-set lead.freq 220hz
-set out1.volume 20%
-step seq1 3 -
-list
-```
-`application.dark on|off|auto` switches dark mode (also the **Dark** checkbox), `auto` follows the system.
-`help` shows all commands. Tab completes, → takes the grey suggestion, ↑ and ↓ repeat earlier lines.
-One table in `src/core/console.ts` is the source for running, help, completion and suggestions.
-
 ## Patches
 - **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
   Acid line, Wind, Drum beat, Echo melody, Little band,
   Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes, Mino, Chord pad, Chord organ
   (Play me to Curve organ and the two chord samples are played on the keyboard)
+- The folder [samples](samples) holds more patches to open with **Load**: Blue Night, Dub Chords,
+  Glass Keys, Music Box, Ocean Waves and Slow Strings
 - **Save** and **Load** write and read a patch as a JSON file
 - **Editor** shows the rack as JSON, checks it while you type and applies it
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)
@@ -211,3 +169,61 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 | 1 V/octave | Pitch convention: one volt more doubles the frequency. |
 | PolyBLEP | Polynomial Band-Limited Step: smooths the jumps of saw and square to reduce aliasing. |
 | Aliasing | Unwanted tones caused by frequencies above half the sample rate folding back. |
+
+## Under the hood
+For those who want to build or change it.
+
+### Build
+```
+npm install
+npm test        # core tests
+npm run check   # type check
+npm run build   # dist/Sonority.html
+npm run gifs    # record the pictures again, into images/ (needs Python with playwright and pillow)
+npm run sounds  # render the sound clips again, into recordings/ (needs ffmpeg)
+```
+
+### Architecture
+```
+src/core      modules, patch graph, DSP, patch files (no DOM, no Web Audio, tested with node:test)
+src/worklets  AudioWorklet: runs the whole patch graph in one processor
+src/ui        rack, panels, cables, console
+dist/Sonority.html   single file built with esbuild
+samples/      patch files to load
+images/       icon and pictures for README and wiki
+recordings/   sound clips
+tools/        scripts for pictures and sound clips
+```
+TypeScript throughout. The UI sends changes (add module, patch, set value) to the worklet as
+messages; the worklet sends scope and meter data back. No allocations in the per-sample loop.
+
+### Signal model
+- One signal type: audio, CV and gate are all numbers per sample, so anything can be patched anywhere
+- Internal scale in volts, like Eurorack: audio about ±5 V, gate 0/5 V, pitch 1 V/octave
+- An input takes one cable, an output can feed many
+- Feedback loops are allowed and delayed by exactly one sample
+
+### Cables
+Cables are splines, taken over from [Splines2](https://github.com/bart4223/Splines2). Each one is a
+single cubic Bézier from jack to jack; both handles point down, so longer cables sag more:
+
+```ts
+const sag = 40 + 0.25 * Math.hypot(b.x - a.x, b.y - a.y);
+g.moveTo(a.x, a.y);
+g.bezierCurveTo(a.x, a.y + sag, b.x, b.y + sag, b.x, b.y);
+```
+
+- Picking: the cable with the smallest distance to the pointer is the one to replug or remove
+- Plugging: the sag swings briefly and settles with an easing curve
+- Signal flow: a dot moves along the cable at constant speed (arc length), like the ship in Splines2
+- The geometry lives in `src/core` and is tested without DOM
+
+## Goals
+- Be an instrument to play
+- Build sound synthesis from small modules that can be understood and tested on their own
+- Make patching visible (cables) and scriptable (console)
+- Look and feel like Grids, Clocks and Curves
+
+### Not (yet) goals
+- Emulating real hardware modules or analog circuits
+- Plugin formats (AU/VST), DAW integration

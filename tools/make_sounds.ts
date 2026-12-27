@@ -1,5 +1,6 @@
 // The sound clips of the wiki: the patches of the pictures, rendered with the core (no browser) to MP3.
 //   npm run sounds        needs ffmpeg
+// recordings/SonorityR0.mp3, R1 and so on are numbered in the order of the clips below, not by phase.
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { Patch } from "../src/core/patch.ts";
@@ -7,7 +8,7 @@ import { checkPatch, toCommands, type PatchFile } from "../src/core/patchfile.ts
 import { samples } from "../src/core/samples.ts";
 
 const RATE = 48000;
-const out = new URL("../wiki/", import.meta.url);
+const out = new URL("../recordings/", import.meta.url);
 /** At "at" seconds: something changes while the patch plays. */
 type Event = { at: number; set?: [string, number]; on?: number; off?: number };
 
@@ -42,7 +43,8 @@ const clips: { phase: number; seconds: number; file: PatchFile; events?: Event[]
 ];
 
 mkdirSync(out, { recursive: true });
-for (const { phase, seconds, file, events = [] } of clips) {
+for (const [number, { phase, seconds, file, events = [] }] of clips.entries()) {
+  const name = `SonorityR${number}.mp3`;
   const patch = new Patch(RATE);
   for (const command of toCommands(file)) patch.apply(command);
   for (const { id, type } of file.modules) if (type === "out") patch.apply({ op: "set", target: `${id}.on`, value: 1 });
@@ -59,10 +61,10 @@ for (const { phase, seconds, file, events = [] } of clips) {
     const fade = Math.min(1, (pcm.length - i) / (0.3 * RATE));
     pcm[i] = Math.round((patch.next() / 5) * fade * 32767);
   }
-  const path = new URL(`phase${phase}.mp3`, out).pathname;
+  const path = new URL(name, out).pathname;
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "s16le", "-ar", String(RATE), "-ac", "1", "-i", "-", "-b:a", "128k", decodeURIComponent(path)], {
     input: Buffer.from(pcm.buffer),
   });
   const peak = pcm.reduce((max, v) => Math.max(max, Math.abs(v)), 0) / 32767;
-  console.log(`phase${phase}.mp3: ${seconds} s, peak ${peak.toFixed(2)}`);
+  console.log(`${name}: phase ${phase}, ${seconds} s, peak ${peak.toFixed(2)}`);
 }
