@@ -1967,6 +1967,47 @@
         ["reverb1.out", "out1.in"],
         ["reverb1.out", "scope1.in"]
       ]
+    ),
+    // a drone with a voice that swells and glides every 3.4 s; the curve holds it at the top for a moment
+    sample3(
+      "mino",
+      "Mino",
+      [
+        { id: "curve1", type: "curve", knobs: { freq: 0.29, length: 0.5, a: 0.4, b: 1, c: 0, d: 0 }, formula: "min(-cos(x), a)" },
+        { id: "mixer3", type: "mixer", knobs: { level1: 0.13, level2: 0, level3: 0, level4: 0 } },
+        { id: "vco1", type: "vco", knobs: { freq: 39.6 } },
+        { id: "vco2", type: "vco", knobs: { freq: 117.2 } },
+        { id: "vco3", type: "vco", knobs: { freq: 95 } },
+        { id: "vco4", type: "vco", knobs: { freq: 1147 } },
+        { id: "noise1", type: "noise" },
+        { id: "vcf1", type: "vcf", knobs: { cutoff: 1500, res: 0.35, depth: 0.3 } },
+        { id: "vcf2", type: "vcf", knobs: { cutoff: 1800, res: 0.1, depth: 0.2 } },
+        { id: "vca1", type: "vca", knobs: { gain: 0.42, depth: 0.55 } },
+        { id: "mixer1", type: "mixer", knobs: { level1: 0.13, level2: 0.2, level3: 0.025, level4: 0 } },
+        { id: "mixer2", type: "mixer", knobs: { level1: 0.55, level2: 0.8, level3: 0.3, level4: 0 } },
+        { id: "reverb1", type: "reverb", knobs: { size: 0.85, damp: 0.5, mix: 0.3 } },
+        { id: "scope1", type: "scope", knobs: { time: 50 } },
+        { id: "out1", type: "out", knobs: { volume: 0.3 } }
+      ],
+      [
+        ["curve1.wave", "mixer3.in1"],
+        ["mixer3.out", "vco3.pitch"],
+        ["vco3.saw", "vcf1.in"],
+        ["curve1.wave", "vcf1.cutoff"],
+        ["noise1.pink", "vcf2.in"],
+        ["curve1.wave", "vcf2.cutoff"],
+        ["vcf1.low", "vca1.in"],
+        ["curve1.wave", "vca1.cv"],
+        ["vco1.sine", "mixer1.in1"],
+        ["vco2.sine", "mixer1.in2"],
+        ["vco4.sine", "mixer1.in3"],
+        ["mixer1.out", "mixer2.in1"],
+        ["vca1.out", "mixer2.in2"],
+        ["vcf2.low", "mixer2.in3"],
+        ["mixer2.out", "reverb1.in"],
+        ["reverb1.out", "scope1.in"],
+        ["reverb1.out", "out1.in"]
+      ]
     )
   ];
 

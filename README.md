@@ -152,8 +152,8 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 ## Patches
 - **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
   Acid line, Wind, Drum beat, Echo melody, Little band,
-  Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes
-  (all but the last of these six are played on the keyboard)
+  Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes, Mino
+  (Play me to Curve organ are played on the keyboard)
 - **Save** and **Load** write and read a patch as a JSON file
 - **Editor** shows the rack as JSON, checks it while you type and applies it
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)
