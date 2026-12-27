@@ -7,6 +7,7 @@ This project is **exploratory**. The plan is a direction, not a contract: each p
 a question, and the answer may change what comes next.
 
 ## Goals
+- Be an instrument to play
 - Build sound synthesis from small modules that can be understood and tested on their own
 - Make patching visible (cables) and scriptable (console)
 - Look and feel like Grids, Clocks and Curves

@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223)
+# Sonority – ToDo (Bart4223) · Phases 0–6 done, 7–10 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -47,17 +47,31 @@ Question: can it play a sequence on its own?
 - [x] Command table as single source (console, help, autocomplete, suggestion)
 - [x] Dark mode by hand: `application.dark` and a "Dark" checkbox
 
-## Phase 6 – Patch files and samples  (delivered, waiting for test)
+## Phase 6 – Patch files and samples  (done)
 - [x] Save/load patches as JSON, restore on start
 - [x] Several sample patches
 - [x] Patch editor with help and live validation
+- [x] Question before unsaved changes are replaced
 
-## Phase 7 – Wiki
+## Phase 7 – More modules and samples
+- [ ] VCF (low, band and high pass), LFO, noise, mixer
+- [ ] Delay and reverb
+- [ ] Samples: acid line, wind, drum beat, echo melody, little band
+
+## Phase 8 – Play it
+- [ ] Keyboard module, played with mouse and computer keyboard
+- [ ] MIDI input (check first whether the artifact and the Mac app allow it)
+- [ ] Recording to WAV
+
+## Phase 9 – Quantizer and curve
+- [ ] Quantizer: snaps a voltage to the notes of a scale
+- [ ] Curve from Curves, usable as waveform or envelope
+
+## Phase 10 – Wiki
 - [ ] One short GIF per phase, wiki.md
 
 ## Ideas (not planned)
-Filter, LFO, noise, mixer, quantizer, delay, curve as envelope or waveform (from Curves),
-MIDI keyboard input, recording to WAV
+Polyphony (chords)
 
-## Open questions
-- More instrument to play, or more lab to experiment with? (current assumption: lab)
+## Direction
+Sonority is meant as an instrument to play. The lab was the starting point.
