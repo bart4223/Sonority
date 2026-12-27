@@ -52,14 +52,24 @@ function updateCables(): void {
   show("cables", patch.cables().map(([from, to]) => `${from} → ${to}`).join("\n"));
 }
 
+async function loadWorklet(target: AudioContext): Promise<void> {
+  const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: "text/javascript" }));
+  try {
+    await target.audioWorklet.addModule(url);
+  } catch {
+    // opened as a local file, Chromium refuses blob URLs (origin "null") but accepts a data URL
+    await target.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(WORKLET_SOURCE));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Must run inside a click, otherwise the browser keeps the audio context suspended. */
 async function createEngine(): Promise<void> {
   const created = new AudioContext();
   try {
     const resumed = created.resume();
-    const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: "text/javascript" }));
-    await created.audioWorklet.addModule(url);
-    URL.revokeObjectURL(url);
+    await loadWorklet(created);
     await resumed;
     node = new AudioWorkletNode(created, "sonority", { numberOfInputs: 0, outputChannelCount: [2] });
     node.port.onmessage = (event: MessageEvent<FromWorklet>) => {
@@ -111,7 +121,8 @@ for (const input of [wave, tremolo]) input.addEventListener("change", updateCabl
 // Desktop app: offer to install, only where the capability exists.
 type Desktop = { install?: { state(): Promise<string>; request(): Promise<unknown> } };
 const claude = (window as { claude?: { use(name: string): Promise<Desktop | null> } }).claude;
-claude?.use("desktop").then(async (desktop) => {
+// Outside the artifact (file opened directly, previews) window.claude can be missing or lack use().
+if (typeof claude?.use === "function") claude.use("desktop").then(async (desktop) => {
   if ((await desktop?.install?.state()) !== "available") return;
   const install = byId<HTMLButtonElement>("install");
   install.hidden = false;

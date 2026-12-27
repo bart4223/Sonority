@@ -16,7 +16,7 @@ Question: does an AudioWorklet run in the artifact and in the Mac app?
 
 ## Phase 2 – Core  (delivered, waiting for test)
 Question: does the module model hold up?
-- [x] Remove the loading fallbacks (data URL, `worklet.js`), blob URL is enough
+- [x] Remove the loading fallbacks (data URL, `worklet.js`), blob URL is enough (data URL kept for the locally opened file)
 - [x] Module definition (inputs, outputs, parameters, process)
 - [x] Patch graph with processing order and one-sample feedback
 - [x] VCO (sine, saw, square with PolyBLEP), VCA, Output
