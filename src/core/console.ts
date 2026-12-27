@@ -25,6 +25,9 @@ export type Host = {
   /** False if the user keeps the rack. */
   sample(id: string): Promise<boolean> | boolean;
   edit(): void;
+  /** Without a value: the other of on and off. Returns what happened. */
+  record(on?: boolean): Promise<string> | string;
+  midi(): Promise<string> | string;
 };
 
 export type DarkMode = "on" | "off" | "auto";
@@ -33,7 +36,7 @@ const DARK_MODES: string[] = ["on", "off", "auto"];
 export type Reply = { ok: boolean; lines: string[]; clear?: boolean };
 
 /** What an argument can be, decides what is offered for completion. */
-type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "step" | "note" | "mode" | "dark" | "sample" | "command";
+type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "step" | "note" | "mode" | "dark" | "sample" | "switch" | "command";
 
 type Entry = {
   name: string;
@@ -184,6 +187,14 @@ export const commands: Entry[] = [
       return [(await host.sample(id)) ? `Loaded ${id}` : "Not loaded"];
     },
   },
+  {
+    name: "record", args: ["switch"], required: 0, usage: "record [on|off]", help: "Record the sound as a WAV file",
+    async run([to], host) {
+      if (to !== undefined && to !== "on" && to !== "off") throw new Error(`Recording is on or off`);
+      return [await host.record(to === undefined ? undefined : to === "on")];
+    },
+  },
+  { name: "midi", args: [], required: 0, usage: "midi", help: "Connect a MIDI keyboard", async run(_, host) { return [await host.midi()]; } },
   { name: "edit", args: [], required: 0, usage: "edit", help: "Open the patch editor", run(_, host) { host.edit(); return []; } },
   {
     name: "help", args: ["command"], required: 0, usage: "help [command]", help: "Show this help",
@@ -235,6 +246,7 @@ function candidatesFor(kind: Kind, patch: Patch): string[] {
     case "mode": return ["packed", "even"];
     case "dark": return DARK_MODES;
     case "sample": return samples.map((s) => s.id);
+    case "switch": return ["on", "off"];
     case "command": return commands.map((c) => c.name);
     default: return []; // names and numbers are up to the user
   }

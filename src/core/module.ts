@@ -1,7 +1,7 @@
 // What a module is: named inputs, outputs and parameters, plus a per-sample process function.
 // All signals are volts.
 
-export type ParamSpec = { name: string; min: number; max: number; value: number; smooth?: boolean; log?: boolean; hidden?: boolean; unit?: string };
+export type ParamSpec = { name: string; min: number; max: number; value: number; smooth?: boolean; log?: boolean; hidden?: boolean; unit?: string; integer?: boolean };
 
 /** Called once per sample. Arrays are indexed in the order of the names in the module type. */
 export type Process = {
@@ -10,6 +10,8 @@ export type Process = {
   take?: () => Float32Array | null;
   /** Only for modules whose progress is shown: clock (0..1 of a bar), sequencer (step). */
   position?: () => number;
+  /** Only for modules that are played. */
+  note?: (semitones: number, on: boolean) => void;
 };
 
 export type ModuleType = {

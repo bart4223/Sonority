@@ -1,6 +1,7 @@
 import type { ModuleType } from "../module.ts";
 import { adsr } from "./adsr.ts";
 import { delay } from "./delay.ts";
+import { keys } from "./keys.ts";
 import { lfo } from "./lfo.ts";
 import { mixer } from "./mixer.ts";
 import { noise } from "./noise.ts";
@@ -13,4 +14,4 @@ import { scope } from "./scope.ts";
 import { vca } from "./vca.ts";
 import { vco } from "./vco.ts";
 
-export const moduleTypes: ReadonlyMap<string, ModuleType> = new Map([clock, sequencer, adsr, lfo, vco, noise, vcf, vca, mixer, delay, reverb, scope, out].map((m) => [m.type, m]));
+export const moduleTypes: ReadonlyMap<string, ModuleType> = new Map([clock, sequencer, keys, adsr, lfo, vco, noise, vcf, vca, mixer, delay, reverb, scope, out].map((m) => [m.type, m]));

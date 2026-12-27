@@ -1,5 +1,5 @@
-import type { Command, Patch } from "../core/patch.ts";
-import type { FromWorklet } from "../core/messages.ts";
+import type { Patch } from "../core/patch.ts";
+import type { FromWorklet, ToWorklet } from "../core/messages.ts";
 
 declare const WORKLET_SOURCE: string;
 
@@ -20,7 +20,7 @@ async function loadWorklet(target: AudioContext): Promise<void> {
   }
 }
 
-export type Engine = { context: AudioContext; send(command: Command): void };
+export type Engine = { context: AudioContext; send(message: ToWorklet): void };
 
 /** Must run inside a click, otherwise the browser keeps the audio context suspended. */
 export async function createEngine(patch: Patch, receive: (message: FromWorklet) => void): Promise<Engine> {
@@ -32,7 +32,7 @@ export async function createEngine(patch: Patch, receive: (message: FromWorklet)
     const node = new AudioWorkletNode(context, "sonority", { numberOfInputs: 0, outputChannelCount: [2] });
     node.port.onmessage = (event: MessageEvent<FromWorklet>) => receive(event.data);
     node.onprocessorerror = () => receive({ type: "error", message: "The worklet stopped with an error." });
-    const send = (command: Command) => node.port.postMessage(command);
+    const send = (message: ToWorklet) => node.port.postMessage(message);
     patch.commands().forEach(send);
     node.connect(context.destination);
     return { context, send };

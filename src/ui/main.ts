@@ -5,7 +5,10 @@ import { drawIcon } from "./icon.ts";
 import { cableLayer } from "./cables.ts";
 import { consoleView } from "./console.ts";
 import { patchEditor } from "./editor.ts";
-import { saveText } from "./files.ts";
+import { saveRecording, saveText } from "./files.ts";
+import { piano } from "./piano.ts";
+import { createPlayer, KEY_NOTES, midiNote, OCTAVE_KEYS } from "../core/player.ts";
+import { encodeWav } from "../core/wav.ts";
 import { checkPatch, stringify, toCommands, toFile, type PatchFile } from "../core/patchfile.ts";
 import { samples } from "../core/samples.ts";
 import type { DarkMode } from "../core/console.ts";
@@ -94,6 +97,10 @@ function buildRack(): void {
       followers.set(id, grid.show);
       panel.append(grid.node);
     }
+    if (type.type === "keys") {
+      panel.append(piano({ press, release: player.release }, keyLabel));
+      panel.append(element("p", "hint", `${keyLabel("KeyZ")} / ${keyLabel("KeyX")}: octave down / up`));
+    }
     const knobs = element("div", "knobs");
     type.params.forEach((spec, i) => {
       if (!spec.hidden) knobs.append(knob(spec, values[i], (value) => run({ op: "set", target: `${id}.${spec.name}`, value })));
@@ -112,6 +119,7 @@ function buildRack(): void {
   }
   rack.prepend(...panels); // before the cables, so that they stay on top
   layout.place();
+  showKeys();
 }
 
 function rebuildRack(): void {
@@ -139,6 +147,8 @@ function removeModule(id: string): void {
 
 function receive(message: FromWorklet): void {
   if (message.type === "error") return void status(message.message);
+  if (message.type === "audio") return void tape?.push(message.samples);
+  if (message.type === "recorded") return void taped?.();
   levels = message.levels;
   for (const [id, frame] of Object.entries(message.scopes)) {
     const screen = screens.get(id);
@@ -173,6 +183,7 @@ async function play(on: boolean): Promise<void> {
   busy = true;
   try {
     if (!on && !engine) return;
+    if (!on && tape) await stopRecording();
     engine ??= await createEngine(patch, receive);
     await engine.context.resume();
     playing = on;
@@ -190,6 +201,151 @@ async function play(on: boolean): Promise<void> {
   }
 }
 button.addEventListener("click", () => void play(!playing).catch(() => {}));
+
+// Playing: mouse, computer keyboard and MIDI all go through the player.
+const keyboards = () => patch.modules().filter((m) => m.type.type === "keys");
+function showKeys(): void {
+  rack.querySelectorAll<HTMLElement>(".piano button").forEach((key) => key.classList.toggle("down", player.held(Number(key.dataset.note))));
+}
+function sendNote(note: number, on: boolean): void {
+  for (const { id } of keyboards()) run({ op: "note", id, note, on });
+}
+const player = createPlayer((note, on) => {
+  sendNote(note, on);
+  showKeys();
+});
+/** A key also starts the sound; what is still held then gets played. */
+function press(source: string, note: number): void {
+  player.press(source, note);
+  if (!playing && keyboards().length) void play(true).then(() => player.notes().forEach((n) => sendNote(n, true)), () => {});
+}
+
+const german = navigator.language.startsWith("de");
+const labels = new Map<string, string>(german ? [["KeyY", "Z"], ["KeyZ", "Y"], ["Semicolon", "Ö"]] : [["Semicolon", ";"]]);
+const keyLabel = (code: string) => labels.get(code) ?? code.replace("Key", "");
+type Layout = { getLayoutMap?: () => Promise<ReadonlyMap<string, string>> };
+(navigator as { keyboard?: Layout }).keyboard?.getLayoutMap?.().then((map) => {
+  for (const code of [...KEY_NOTES.keys(), ...OCTAVE_KEYS.keys()]) {
+    const key = map.get(code);
+    if (key) labels.set(code, key.toUpperCase());
+  }
+  rebuildRack();
+}).catch(() => {}); // not available in every view, the labels above stay
+
+const typing = (target: EventTarget | null) => target instanceof Element && target.matches("textarea, select, input[type=text], input:not([type])");
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || question.open || !keyboards().length) return;
+  const note = KEY_NOTES.get(e.code);
+  const shift = OCTAVE_KEYS.get(e.code);
+  if (note === undefined && shift === undefined) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (note !== undefined) return press(`key:${e.code}`, note);
+  for (const { id, values } of keyboards()) run({ op: "set", target: `${id}.octave`, value: values[0] + shift! });
+  rebuildRack(); // the knob shows the new octave
+});
+addEventListener("keyup", (e) => player.release(`key:${e.code}`));
+addEventListener("blur", () => player.releaseAll()); // the key up would never arrive
+
+type MidiInput = { onmidimessage: ((e: { data: Uint8Array }) => void) | null; name?: string; state?: string };
+type MidiAccess = { inputs: { forEach(f: (input: MidiInput) => void): void }; onstatechange: (() => void) | null };
+async function connectMidi(): Promise<string> {
+  const request = (navigator as { requestMIDIAccess?: () => Promise<MidiAccess> }).requestMIDIAccess;
+  const tell = (text: string) => (status(text), text);
+  if (!request) return tell("This browser has no MIDI. Open dist/Sonority.html in Chrome.");
+  let access: MidiAccess;
+  try {
+    access = await request.call(navigator);
+  } catch {
+    return tell("MIDI is not allowed here. Open dist/Sonority.html in Chrome.");
+  }
+  const listen = () => {
+    const names: string[] = [];
+    access.inputs.forEach((input) => {
+      if (input.state === "disconnected") return;
+      names.push(input.name ?? "keyboard");
+      input.onmidimessage = ({ data }) => {
+        const message = midiNote(data);
+        if (!message) return;
+        if (message.on) press(`midi:${message.note}`, message.note);
+        else player.release(`midi:${message.note}`);
+      };
+    });
+    const hint = keyboards().length ? "" : ". Add a Keyboard module to hear it";
+    return tell(names.length ? `MIDI: ${names.join(", ")}${hint}` : "MIDI: no keyboard found yet");
+  };
+  access.onstatechange = () => {
+    player.releaseAll("midi:");
+    listen();
+  };
+  return listen();
+}
+byId("midi").addEventListener("click", () => void connectMidi());
+
+// Recording: the worklet sends what it plays, the page makes the file.
+const MINUTES = 10;
+const recordButton = byId<HTMLButtonElement>("record");
+const keepButton = byId<HTMLButtonElement>("keep");
+let tape: Float32Array[] | null = null;
+let taped: (() => void) | null = null;
+let limit = 0;
+/** The last recording, kept until it is saved. */
+let take: { name: string; wav: Uint8Array } | null = null;
+
+const fileName = () => patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch";
+
+function showRecording(on: boolean): void {
+  recordButton.textContent = on ? "Stop recording" : "Record";
+  recordButton.setAttribute("aria-pressed", String(on));
+}
+
+async function startRecording(): Promise<string> {
+  if (tape) return "Recording";
+  if (!playing) await play(true);
+  if (!engine || !playing) return "Not recording";
+  tape = [];
+  engine.send({ op: "record", on: true });
+  limit = window.setTimeout(() => void stopRecording(), MINUTES * 60_000);
+  showRecording(true);
+  status(`Recording (at most ${MINUTES} minutes)`);
+  return "Recording";
+}
+
+async function saveTake(): Promise<string> {
+  if (!take) return "Nothing recorded";
+  let result: string;
+  try {
+    result = await saveRecording(take.name, take.wav);
+  } catch (error) {
+    result = (error as Error).message;
+  }
+  keepButton.hidden = result.startsWith("Saved");
+  status(result);
+  return result;
+}
+
+async function stopRecording(): Promise<string> {
+  if (!tape || taped || !engine) return "Not recording";
+  clearTimeout(limit);
+  await new Promise<void>((done) => {
+    taped = done;
+    engine!.send({ op: "record", on: false });
+  });
+  const pieces = tape;
+  tape = taped = null;
+  showRecording(false);
+  if (!pieces.length) return "Nothing recorded";
+  take = { name: fileName(), wav: encodeWav(pieces, engine.context.sampleRate) };
+  // not awaited: the question to save must not hold up Stop
+  void saveTake();
+  return "Recording finished";
+}
+
+function record(on = !tape): Promise<string> {
+  return on ? startRecording() : stopRecording();
+}
+recordButton.addEventListener("click", () => void record().catch((error) => status(String(error.message))));
+keepButton.addEventListener("click", () => void saveTake());
 
 /** Name of the loaded patch, used for files. */
 let patchName = samples[0].file.name;
@@ -263,6 +419,7 @@ try {
 } catch {}
 if (layout.setEven(spacing.value === "even")) layout.arrange();
 spacing.addEventListener("change", () => {
+  spacing.blur();
   layout.setEven(spacing.value === "even");
   layout.arrange();
   try {
@@ -280,6 +437,8 @@ const terminal = consoleView(shell, {
   remove: removeModule,
   play,
   dark: (mode) => setDark(mode),
+  record,
+  midi: connectMidi,
   save,
   load: () => picker.click(),
   sample: loadSample,
@@ -388,7 +547,7 @@ function loadSample(id: string): Promise<boolean> {
 
 async function save(name?: string): Promise<string> {
   if (name) patchName = name;
-  const filename = `${patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch"}.json`;
+  const filename = `${fileName()}.json`;
   const text = stringify(current());
   const result = await saveText(filename, text);
   if (result.startsWith("Saved")) saved = text;
@@ -414,6 +573,7 @@ for (const { id, file } of samples) choose.append(new Option(file.name, id));
 choose.addEventListener("change", () => {
   if (choose.value) void loadSample(choose.value);
   choose.value = "";
+  choose.blur(); // letters belong to the keyboard module again
 });
 
 const editor = patchEditor({

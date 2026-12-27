@@ -22,6 +22,7 @@ const scope = (time: number): FileModule => ({ id: "scope1", type: "scope", knob
 const out = (id: string, volume: number): FileModule => ({ id, type: "out", knobs: { volume } });
 const lfo = (rate: number, level: number): FileModule => ({ id: "lfo1", type: "lfo", knobs: { rate, level } });
 const noise: FileModule = { id: "noise1", type: "noise" };
+const keys: FileModule = { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.02 } };
 const vcf = (cutoff: number, res: number, depth: number): FileModule => ({ id: "vcf1", type: "vcf", knobs: { cutoff, res, depth } });
 const mixer = (level1: number, level2: number, level3: number, level4: number): FileModule => ({
   id: "mixer1",
@@ -241,5 +242,29 @@ export const samples: Sample[] = [
       ["vca5.out", "mixer1.in4"],
       ["mixer1.out", "reverb1.in"],
       ["reverb1.out", "out1.in"],
+    ]),
+  sample("keys", "Play me",
+    [
+      keys,
+      adsr("adsr1", 0.01, 0.3, 0.6, 0.4),
+      vco("vco1", 130.8), // C3, so that the left key is a C
+      vcf(700, 0.4, 0.4),
+      vca("vca1", 0, 1),
+      delay(0.3, 0.3, 0.2),
+      reverb(0.6, 0.5, 0.2),
+      scope(20),
+      out("out1", 0.3),
+    ],
+    [
+      ["keys1.pitch", "vco1.pitch"],
+      ["keys1.gate", "adsr1.gate"],
+      ["vco1.saw", "vcf1.in"],
+      ["adsr1.env", "vcf1.cutoff"],
+      ["vcf1.low", "vca1.in"],
+      ["adsr1.env", "vca1.cv"],
+      ["vca1.out", "delay1.in"],
+      ["delay1.out", "reverb1.in"],
+      ["reverb1.out", "out1.in"],
+      ["reverb1.out", "scope1.in"],
     ]),
 ];

@@ -42,6 +42,13 @@
   .cell.beat { background:color-mix(in srgb, var(--line) 45%, var(--panel)); }
   .cell.now { box-shadow:inset 0 0 0 2px var(--accent); }
   .cell[aria-pressed=true] { background:var(--trace); }
+  .piano { position:relative; height:96px; margin-bottom:8px; align-self:center; touch-action:none; }
+  .piano button { position:absolute; top:0; display:flex; align-items:flex-end; justify-content:center; padding:0 0 3px; font-size:10px; border:1px solid #333; border-radius:0 0 4px 4px; }
+  .piano .white { width:24px; height:96px; background:#fff; color:#555; }
+  .piano .black { width:16px; height:58px; z-index:1; background:#222; color:#ccc; }
+  body.modern .piano button { border-radius:0 0 5px 5px; }
+  .piano button.down, body.modern .piano button.down { background:var(--accent); color:#fff; }
+  .hint { align-self:center; margin:0 0 8px; color:var(--muted); font-size:11px; }
   .knobs { display:flex; justify-content:center; gap:14px; margin-bottom:10px; }
   .knob { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:52px; }
   .knob span { color:var(--muted); }
@@ -103,11 +110,15 @@
   <h1>Sonority</h1>
   <div class="group" role="group" aria-label="Play">
     <button id="power" type="button" aria-pressed="false">Start</button>
+    <button id="record" type="button" aria-pressed="false">Record</button>
+    <button id="keep" type="button" hidden>Save recording</button>
+    <button id="midi" type="button" title="Connect a MIDI keyboard">MIDI</button>
   </div>
   <div class="group" role="group" aria-label="Add module">
     <span class="caption">Add</span>
     <button type="button" data-add="clock">Clock</button>
     <button type="button" data-add="seq">Sequencer</button>
+    <button type="button" data-add="keys">Keyboard</button>
     <button type="button" data-add="adsr">ADSR</button>
     <button type="button" data-add="lfo">LFO</button>
     <button type="button" data-add="vco">VCO</button>
@@ -242,6 +253,46 @@
         write = (write + 1) % buffer.length;
         outputs[0] = inputs[0] * (1 - params[2]) + echo * params[2];
       };
+    }
+  };
+
+  // src/core/modules/keys.ts
+  var SHORTEST_GATE_SECONDS = 5e-3;
+  var keys = {
+    type: "keys",
+    inputs: [],
+    outputs: ["pitch", "gate"],
+    params: [
+      { name: "octave", min: -2, max: 2, value: 0, integer: true, unit: "oct" },
+      { name: "glide", min: 0, max: 0.5, value: 0, unit: "s" }
+    ],
+    create(sampleRate) {
+      const held = [];
+      let note = 0;
+      let pitch = null;
+      let shortest = 0;
+      let retrigger = false;
+      const process = (_inputs, params, outputs) => {
+        const target = params[0] + note / 12;
+        const seconds = params[1];
+        if (pitch === null || seconds <= 0) pitch = target;
+        else pitch += (target - pitch) * (1 - Math.exp(-3 / (seconds * sampleRate)));
+        outputs[0] = pitch;
+        outputs[1] = !retrigger && (held.length > 0 || shortest > 0) ? AUDIO_VOLTS : 0;
+        retrigger = false;
+        if (shortest > 0) shortest--;
+      };
+      process.note = (semitones, on) => {
+        const at = held.indexOf(semitones);
+        if (at >= 0) held.splice(at, 1);
+        if (on) {
+          retrigger = held.length > 0 || shortest > 0 || at >= 0;
+          held.push(semitones);
+          note = semitones;
+          shortest = Math.ceil(SHORTEST_GATE_SECONDS * sampleRate);
+        } else if (held.length) note = held[held.length - 1];
+      };
+      return process;
     }
   };
 
@@ -556,7 +607,7 @@
   };
 
   // src/core/modules/index.ts
-  var moduleTypes = new Map([clock, sequencer, adsr, lfo, vco, noise, vcf, vca, mixer, delay, reverb, scope, out].map((m) => [m.type, m]));
+  var moduleTypes = new Map([clock, sequencer, keys, adsr, lfo, vco, noise, vcf, vca, mixer, delay, reverb, scope, out].map((m) => [m.type, m]));
 
   // src/core/patch.ts
   var SMOOTHING_SECONDS = 0.01;
@@ -589,6 +640,9 @@
           break;
         case "step":
           this.setStep(command.id, command.step, command.value);
+          break;
+        case "note":
+          this.node(command.id).process.note?.(command.note, command.on);
           break;
       }
     }
@@ -634,7 +688,7 @@
     set(target, value) {
       const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");
       const spec = node.type.params[index];
-      node.targets[index] = clamp(value, spec.min, spec.max);
+      node.targets[index] = clamp(spec.integer ? Math.round(value) : value, spec.min, spec.max);
       if (!spec.smooth) node.params[index] = node.targets[index];
     }
     setStep(id, step, value) {
@@ -750,12 +804,12 @@
 
   // src/ui/engine.ts
   async function loadWorklet(target) {
-    const url = URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/module.ts\n  var AUDIO_VOLTS = 5;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n\n  // src/core/modules/adsr.ts\n  var adsr = {\n    type: "adsr",\n    inputs: ["gate"],\n    outputs: ["env"],\n    params: [\n      { name: "attack", min: 1e-3, max: 2, value: 5e-3, log: true, unit: "s" },\n      { name: "decay", min: 5e-3, max: 2, value: 0.15, log: true, unit: "s" },\n      { name: "sustain", min: 0, max: 1, value: 0.4 },\n      { name: "release", min: 5e-3, max: 4, value: 0.2, log: true, unit: "s" }\n    ],\n    create(sampleRate2) {\n      let level = 0;\n      let high = false;\n      let attacking = false;\n      const share = (seconds) => 1 - Math.exp(-3 / (seconds * sampleRate2));\n      return (inputs, params, outputs) => {\n        const now = inputs[0] > AUDIO_VOLTS / 2;\n        if (now && !high) attacking = true;\n        high = now;\n        if (!now) {\n          attacking = false;\n          level -= level * share(params[3]);\n        } else if (attacking) {\n          level += 1 / (params[0] * sampleRate2);\n          if (level >= 1) {\n            level = 1;\n            attacking = false;\n          }\n        } else level += (params[2] - level) * share(params[1]);\n        outputs[0] = AUDIO_VOLTS * level;\n      };\n    }\n  };\n\n  // src/core/modules/delay.ts\n  var MAX_SECONDS = 2;\n  var delay = {\n    type: "delay",\n    inputs: ["in"],\n    outputs: ["out"],\n    params: [\n      { name: "time", min: 0.02, max: MAX_SECONDS, value: 0.3, smooth: true, log: true, unit: "s" },\n      { name: "feedback", min: 0, max: 0.95, value: 0.4, smooth: true },\n      { name: "mix", min: 0, max: 1, value: 0.35, smooth: true }\n    ],\n    create(sampleRate2) {\n      const buffer = new Float32Array(Math.ceil(MAX_SECONDS * sampleRate2) + 2);\n      let write = 0;\n      return (inputs, params, outputs) => {\n        const back = clamp(params[0] * sampleRate2, 1, buffer.length - 2);\n        const read = (write - back + buffer.length) % buffer.length;\n        const i = Math.floor(read);\n        const echo = buffer[i] + (buffer[(i + 1) % buffer.length] - buffer[i]) * (read - i);\n        buffer[write] = clamp(inputs[0] + echo * params[1], -20, 20);\n        write = (write + 1) % buffer.length;\n        outputs[0] = inputs[0] * (1 - params[2]) + echo * params[2];\n      };\n    }\n  };\n\n  // src/core/modules/lfo.ts\n  var lfo = {\n    type: "lfo",\n    inputs: [],\n    outputs: ["sine", "tri", "saw", "square"],\n    params: [\n      { name: "rate", min: 0.02, max: 40, value: 2, log: true, unit: "Hz" },\n      { name: "level", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create(sampleRate2) {\n      let phase = 0;\n      return (_inputs, params, outputs) => {\n        const volts = AUDIO_VOLTS * params[1];\n        outputs[0] = volts * Math.sin(2 * Math.PI * phase);\n        outputs[1] = volts * (1 - 4 * Math.abs((phase + 0.25) % 1 - 0.5));\n        outputs[2] = volts * (2 * phase - 1);\n        outputs[3] = phase < 0.5 ? volts : -volts;\n        phase += params[0] / sampleRate2;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/mixer.ts\n  var CHANNELS = 4;\n  var numbers = Array.from({ length: CHANNELS }, (_, i) => i + 1);\n  var mixer = {\n    type: "mixer",\n    inputs: numbers.map((n) => `in${n}`),\n    outputs: ["out"],\n    params: numbers.map((n) => ({ name: `level${n}`, min: 0, max: 1, value: 0.7, smooth: true })),\n    create() {\n      return (inputs, params, outputs) => {\n        let sum = 0;\n        for (let i = 0; i < CHANNELS; i++) sum += inputs[i] * params[i];\n        outputs[0] = sum;\n      };\n    }\n  };\n\n  // src/core/modules/noise.ts\n  var instances = 0;\n  var noise = {\n    type: "noise",\n    inputs: [],\n    outputs: ["white", "pink"],\n    params: [],\n    create() {\n      let seed = (2654435769 ^ Math.imul(++instances, 2246822507)) >>> 0 || 1;\n      let b0 = 0;\n      let b1 = 0;\n      let b2 = 0;\n      return (_inputs, _params, outputs) => {\n        seed ^= seed << 13;\n        seed ^= seed >>> 17;\n        seed ^= seed << 5;\n        seed >>>= 0;\n        const white = seed / 2147483648 - 1;\n        b0 = 0.99765 * b0 + white * 0.099046;\n        b1 = 0.963 * b1 + white * 0.2965164;\n        b2 = 0.57 * b2 + white * 1.0526913;\n        outputs[0] = AUDIO_VOLTS * white;\n        outputs[1] = clamp(AUDIO_VOLTS * 0.2 * (b0 + b1 + b2 + white * 0.1848), -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/modules/reverb.ts\n  var COMBS = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];\n  var ALLPASSES = [556, 441, 341, 225];\n  var flush = (v) => v > -1e-12 && v < 1e-12 ? 0 : v;\n  var reverb = {\n    type: "reverb",\n    inputs: ["in"],\n    outputs: ["out"],\n    params: [\n      { name: "size", min: 0, max: 1, value: 0.6, smooth: true },\n      { name: "damp", min: 0, max: 1, value: 0.5, smooth: true },\n      { name: "mix", min: 0, max: 1, value: 0.3, smooth: true }\n    ],\n    create(sampleRate2) {\n      const line = (length) => ({ buffer: new Float32Array(Math.round(length * sampleRate2 / 44100)), at: 0, low: 0 });\n      const combs = COMBS.map(line);\n      const allpasses = ALLPASSES.map(line);\n      return (inputs, params, outputs) => {\n        const feedback = 0.7 + 0.28 * params[0];\n        const damp = 0.4 * params[1];\n        const dry = inputs[0];\n        let wet = 0;\n        for (let i = 0; i < combs.length; i++) {\n          const c = combs[i];\n          const echo = c.buffer[c.at];\n          c.low = flush(echo * (1 - damp) + c.low * damp);\n          c.buffer[c.at] = dry * 0.015 + c.low * feedback;\n          c.at = (c.at + 1) % c.buffer.length;\n          wet += echo;\n        }\n        for (let i = 0; i < allpasses.length; i++) {\n          const a = allpasses[i];\n          const stored = a.buffer[a.at];\n          a.buffer[a.at] = flush(wet + stored * 0.5);\n          a.at = (a.at + 1) % a.buffer.length;\n          wet = stored - wet;\n        }\n        outputs[0] = dry * (1 - params[2]) + 3 * wet * params[2];\n      };\n    }\n  };\n\n  // src/core/modules/vcf.ts\n  var LIMIT = 10;\n  var vcf = {\n    type: "vcf",\n    inputs: ["in", "cutoff"],\n    // cutoff: 1 V per octave at full depth\n    outputs: ["low", "band", "high"],\n    params: [\n      { name: "cutoff", min: 20, max: 12e3, value: 1e3, smooth: true, log: true, unit: "Hz" },\n      { name: "res", min: 0, max: 1, value: 0.2, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 0.5, smooth: true }\n    ],\n    create(sampleRate2) {\n      let s1 = 0;\n      let s2 = 0;\n      return (inputs, params, outputs) => {\n        const cutoff = clamp(params[0] * 2 ** (inputs[1] * params[2]), 10, sampleRate2 * 0.45);\n        const g = Math.tan(Math.PI * cutoff / sampleRate2);\n        const k = 2 - 1.9 * params[1];\n        const high = (inputs[0] - (k + g) * s1 - s2) / (1 + g * (g + k));\n        const band = g * high + s1;\n        const low = g * band + s2;\n        s1 = g * high + band;\n        s2 = g * band + low;\n        outputs[0] = clamp(low, -LIMIT, LIMIT);\n        outputs[1] = clamp(band, -LIMIT, LIMIT);\n        outputs[2] = clamp(high, -LIMIT, LIMIT);\n      };\n    }\n  };\n\n  // src/core/modules/clock.ts\n  var clock = {\n    type: "clock",\n    inputs: [],\n    outputs: ["gate"],\n    params: [{ name: "tempo", min: 40, max: 240, value: 110, unit: "BPM" }],\n    create(sampleRate2) {\n      let phase = 0;\n      let sixteenth = 0;\n      const process = (_inputs, params, outputs) => {\n        outputs[0] = phase < 0.5 ? AUDIO_VOLTS : 0;\n        phase += params[0] * 4 / 60 / sampleRate2;\n        if (phase >= 1) {\n          phase -= 1;\n          sixteenth = (sixteenth + 1) % 16;\n        }\n      };\n      process.position = () => (sixteenth + phase) / 16;\n      return process;\n    }\n  };\n\n  // src/core/modules/sequencer.ts\n  var STEPS = 16;\n  var SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];\n  var REST = -1;\n  var DEMO = [0, -1, 2, 3, -1, 5, 3, -1, 0, -1, 7, 5, -1, 3, 2, -1];\n  var sequencer = {\n    type: "seq",\n    inputs: ["clock"],\n    outputs: ["pitch", "gate"],\n    params: [],\n    data: { values: DEMO, min: REST, max: SCALE.length - 1 },\n    create() {\n      let step = -1;\n      let high = false;\n      const process = (inputs, _params, outputs, data) => {\n        const now = inputs[0] > AUDIO_VOLTS / 2;\n        if (now && !high) step = (step + 1) % STEPS;\n        high = now;\n        const row = step < 0 ? REST : data[step];\n        if (row !== REST) outputs[0] = SCALE[row] / 12;\n        outputs[1] = now && row !== REST ? AUDIO_VOLTS : 0;\n      };\n      process.position = () => step;\n      return process;\n    }\n  };\n\n  // src/core/modules/out.ts\n  var out = {\n    type: "out",\n    inputs: ["in"],\n    outputs: ["speaker"],\n    params: [\n      { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },\n      { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/capture.ts\n  var FRAME_SIZE = 256;\n  var Capture = class {\n    frame = new Float32Array(FRAME_SIZE);\n    filling = new Float32Array(FRAME_SIZE);\n    index = -1;\n    // -1: waiting for the trigger\n    waited = 0;\n    skipped = 0;\n    last = 0;\n    fresh = false;\n    /** step: number of samples per point of the frame. */\n    push(value, step) {\n      const rising = this.last < 0 && value >= 0;\n      this.last = value;\n      if (this.index < 0) {\n        if (!rising && ++this.waited < step * FRAME_SIZE * 2) return;\n        this.index = 0;\n        this.waited = 0;\n        this.skipped = step;\n      }\n      if (++this.skipped < step) return;\n      this.skipped -= step;\n      this.filling[this.index++] = value;\n      if (this.index === FRAME_SIZE) {\n        this.frame.set(this.filling);\n        this.fresh = true;\n        this.index = -1;\n      }\n    }\n    /** The latest complete frame, once. */\n    take() {\n      if (!this.fresh) return null;\n      this.fresh = false;\n      return this.frame.slice();\n    }\n  };\n\n  // src/core/modules/scope.ts\n  var scope = {\n    type: "scope",\n    inputs: ["in"],\n    outputs: [],\n    params: [{ name: "time", min: 2, max: 200, value: 20, log: true, unit: "ms" }],\n    // per screen\n    create(sampleRate2) {\n      const capture = new Capture();\n      return Object.assign(\n        (inputs, params) => {\n          capture.push(inputs[0], Math.max(1, params[0] * sampleRate2 / 1e3 / FRAME_SIZE));\n        },\n        { take: () => capture.take() }\n      );\n    }\n  };\n\n  // src/core/modules/vca.ts\n  var vca = {\n    type: "vca",\n    inputs: ["in", "cv"],\n    outputs: ["out"],\n    params: [\n      { name: "gain", min: 0, max: 1, value: 1, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = inputs[0] * clamp(params[0] + params[1] * inputs[1] / AUDIO_VOLTS, 0, 1);\n      };\n    }\n  };\n\n  // src/core/modules/vco.ts\n  function polyBlep(t, dt) {\n    if (t < dt) {\n      const x = t / dt;\n      return x + x - x * x - 1;\n    }\n    if (t > 1 - dt) {\n      const x = (t - 1) / dt;\n      return x * x + x + x + 1;\n    }\n    return 0;\n  }\n  var vco = {\n    type: "vco",\n    inputs: ["pitch"],\n    // 1 V per octave, added to freq\n    outputs: ["sine", "saw", "square"],\n    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true, log: true, unit: "Hz" }],\n    create(sampleRate2) {\n      let phase = 0;\n      return (inputs, params, outputs) => {\n        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate2 * 0.45);\n        const dt = freq / sampleRate2;\n        outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);\n        outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));\n        const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);\n        outputs[2] = AUDIO_VOLTS * square;\n        phase += dt;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/index.ts\n  var moduleTypes = new Map([clock, sequencer, adsr, lfo, vco, noise, vcf, vca, mixer, delay, reverb, scope, out].map((m) => [m.type, m]));\n\n  // src/core/patch.ts\n  var SMOOTHING_SECONDS = 0.01;\n  var Patch = class {\n    sampleRate;\n    smoothing;\n    nodes = /* @__PURE__ */ new Map();\n    order = [];\n    speakers = [];\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smoothing = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    apply(command) {\n      switch (command.op) {\n        case "add":\n          this.add(command.type, command.id);\n          break;\n        case "remove":\n          this.remove(command.id);\n          break;\n        case "patch":\n          this.connect(command.from, command.to);\n          break;\n        case "unpatch":\n          this.disconnect(command.to);\n          break;\n        case "set":\n          this.set(command.target, command.value);\n          break;\n        case "step":\n          this.setStep(command.id, command.step, command.value);\n          break;\n      }\n    }\n    add(typeName, id) {\n      const type = moduleTypes.get(typeName);\n      if (!type) throw new Error(`Unknown module type "${typeName}"`);\n      if (!/^[a-z][a-z0-9]*$/.test(id) || this.nodes.has(id)) throw new Error(`Invalid or used name "${id}"`);\n      const params = Float64Array.from(type.params, (p) => p.value);\n      this.nodes.set(id, {\n        id,\n        type,\n        process: type.create(this.sampleRate),\n        inputs: new Float64Array(type.inputs.length),\n        outputs: new Float64Array(type.outputs.length),\n        params,\n        targets: params.slice(),\n        data: Int8Array.from(type.data?.values ?? []),\n        cables: type.inputs.map(() => null),\n        peaks: new Float64Array(type.outputs.length)\n      });\n      this.sort();\n    }\n    remove(id) {\n      const node = this.node(id);\n      this.nodes.delete(id);\n      for (const other of this.nodes.values()) {\n        other.cables = other.cables.map((c) => c?.node === node ? null : c);\n      }\n      this.sort();\n    }\n    /** An input takes one cable (a new one replaces it), an output can feed many. */\n    connect(from, to) {\n      const [source, output] = this.port(from, (t) => t.outputs, "output");\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = { node: source, output };\n      this.sort();\n    }\n    disconnect(to) {\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = null;\n      this.sort();\n    }\n    set(target, value) {\n      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");\n      const spec = node.type.params[index];\n      node.targets[index] = clamp(value, spec.min, spec.max);\n      if (!spec.smooth) node.params[index] = node.targets[index];\n    }\n    setStep(id, step, value) {\n      const node = this.node(id);\n      const spec = node.type.data;\n      if (!spec || !Number.isInteger(step) || step < 0 || step >= node.data.length) throw new Error(`No step ${step} in "${id}"`);\n      node.data[step] = Math.round(clamp(value, spec.min, spec.max));\n    }\n    node(id) {\n      const node = this.nodes.get(id);\n      if (!node) throw new Error(`No module "${id}"`);\n      return node;\n    }\n    port(path, names, kind) {\n      const [id, name] = path.split(".");\n      const node = this.node(id);\n      const index = names(node.type).indexOf(name);\n      if (index < 0) throw new Error(`No ${kind} "${path}"`);\n      return [node, index];\n    }\n    /**\n     * Sources are processed before their targets. In a feedback loop one cable has to point backwards:\n     * it delivers the value of the previous sample, which is the promised delay of exactly one sample.\n     */\n    sort() {\n      const visited = /* @__PURE__ */ new Set();\n      const order = [];\n      const visit = (node) => {\n        if (visited.has(node)) return;\n        visited.add(node);\n        for (const cable of node.cables) if (cable) visit(cable.node);\n        order.push(node);\n      };\n      this.nodes.forEach(visit);\n      this.order = order;\n      this.speakers = order.filter((n) => n.type.type === "out");\n    }\n    /** Computes one sample and returns the speaker signal in volts. */\n    next() {\n      const order = this.order;\n      for (let n = 0; n < order.length; n++) {\n        const node = order[n];\n        for (let i = 0; i < node.cables.length; i++) {\n          const cable = node.cables[i];\n          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;\n        }\n        const { params, targets } = node;\n        for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;\n        node.process(node.inputs, params, node.outputs, node.data);\n        const { outputs, peaks } = node;\n        for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));\n      }\n      let sum = 0;\n      for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];\n      return Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, sum));\n    }\n    /** Peak volts per output ("vco1.saw") since the last call. */\n    readLevels() {\n      const levels = {};\n      for (const node of this.nodes.values()) {\n        node.type.outputs.forEach((name, i) => levels[`${node.id}.${name}`] = node.peaks[i]);\n        node.peaks.fill(0);\n      }\n      return levels;\n    }\n    /** New frames of the scopes, by module name. */\n    readScopes() {\n      const frames = {};\n      for (const node of this.nodes.values()) {\n        const frame = node.process.take?.();\n        if (frame) frames[node.id] = frame;\n      }\n      return frames;\n    }\n    /** First unused name for a new module: vco1, vco2 \u2026 */\n    freeId(type) {\n      let n = 1;\n      while (this.nodes.has(type + n)) n++;\n      return type + n;\n    }\n    /** Where clocks and sequencers are right now, by module name. */\n    readPositions() {\n      const positions = {};\n      for (const node of this.nodes.values()) {\n        if (node.process.position) positions[node.id] = node.process.position();\n      }\n      return positions;\n    }\n    modules() {\n      return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data] }));\n    }\n    /** All cables as [from, to], for display and later for files. */\n    cables() {\n      const list = [];\n      for (const node of this.nodes.values()) {\n        node.cables.forEach((c, i) => {\n          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);\n        });\n      }\n      return list;\n    }\n    /** Commands that rebuild this patch. */\n    commands() {\n      const nodes = [...this.nodes.values()];\n      return [\n        ...nodes.map((n) => ({ op: "add", type: n.type.type, id: n.id })),\n        ...this.cables().map(([from, to]) => ({ op: "patch", from, to })),\n        ...nodes.flatMap((n) => [...n.data].map((value, step) => ({ op: "step", id: n.id, step, value }))),\n        ...nodes.flatMap((n) => n.type.params.map((p, i) => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] })))\n      ];\n    }\n  };\n\n  // src/worklets/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    patch = new Patch(sampleRate);\n    samples = 0;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        try {\n          this.patch.apply(event.data);\n        } catch (error) {\n          this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });\n        }\n      };\n    }\n    send(message) {\n      this.port.postMessage(message);\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.patch.next();\n        left[i] = volts / AUDIO_VOLTS;\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 30) {\n        this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes(), positions: this.patch.readPositions() });\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'], { type: "text/javascript" }));
+    const url = URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/module.ts\n  var AUDIO_VOLTS = 5;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n\n  // src/core/modules/adsr.ts\n  var adsr = {\n    type: "adsr",\n    inputs: ["gate"],\n    outputs: ["env"],\n    params: [\n      { name: "attack", min: 1e-3, max: 2, value: 5e-3, log: true, unit: "s" },\n      { name: "decay", min: 5e-3, max: 2, value: 0.15, log: true, unit: "s" },\n      { name: "sustain", min: 0, max: 1, value: 0.4 },\n      { name: "release", min: 5e-3, max: 4, value: 0.2, log: true, unit: "s" }\n    ],\n    create(sampleRate2) {\n      let level = 0;\n      let high = false;\n      let attacking = false;\n      const share = (seconds) => 1 - Math.exp(-3 / (seconds * sampleRate2));\n      return (inputs, params, outputs) => {\n        const now = inputs[0] > AUDIO_VOLTS / 2;\n        if (now && !high) attacking = true;\n        high = now;\n        if (!now) {\n          attacking = false;\n          level -= level * share(params[3]);\n        } else if (attacking) {\n          level += 1 / (params[0] * sampleRate2);\n          if (level >= 1) {\n            level = 1;\n            attacking = false;\n          }\n        } else level += (params[2] - level) * share(params[1]);\n        outputs[0] = AUDIO_VOLTS * level;\n      };\n    }\n  };\n\n  // src/core/modules/delay.ts\n  var MAX_SECONDS = 2;\n  var delay = {\n    type: "delay",\n    inputs: ["in"],\n    outputs: ["out"],\n    params: [\n      { name: "time", min: 0.02, max: MAX_SECONDS, value: 0.3, smooth: true, log: true, unit: "s" },\n      { name: "feedback", min: 0, max: 0.95, value: 0.4, smooth: true },\n      { name: "mix", min: 0, max: 1, value: 0.35, smooth: true }\n    ],\n    create(sampleRate2) {\n      const buffer = new Float32Array(Math.ceil(MAX_SECONDS * sampleRate2) + 2);\n      let write = 0;\n      return (inputs, params, outputs) => {\n        const back = clamp(params[0] * sampleRate2, 1, buffer.length - 2);\n        const read = (write - back + buffer.length) % buffer.length;\n        const i = Math.floor(read);\n        const echo = buffer[i] + (buffer[(i + 1) % buffer.length] - buffer[i]) * (read - i);\n        buffer[write] = clamp(inputs[0] + echo * params[1], -20, 20);\n        write = (write + 1) % buffer.length;\n        outputs[0] = inputs[0] * (1 - params[2]) + echo * params[2];\n      };\n    }\n  };\n\n  // src/core/modules/keys.ts\n  var SHORTEST_GATE_SECONDS = 5e-3;\n  var keys = {\n    type: "keys",\n    inputs: [],\n    outputs: ["pitch", "gate"],\n    params: [\n      { name: "octave", min: -2, max: 2, value: 0, integer: true, unit: "oct" },\n      { name: "glide", min: 0, max: 0.5, value: 0, unit: "s" }\n    ],\n    create(sampleRate2) {\n      const held = [];\n      let note = 0;\n      let pitch = null;\n      let shortest = 0;\n      let retrigger = false;\n      const process = (_inputs, params, outputs) => {\n        const target = params[0] + note / 12;\n        const seconds = params[1];\n        if (pitch === null || seconds <= 0) pitch = target;\n        else pitch += (target - pitch) * (1 - Math.exp(-3 / (seconds * sampleRate2)));\n        outputs[0] = pitch;\n        outputs[1] = !retrigger && (held.length > 0 || shortest > 0) ? AUDIO_VOLTS : 0;\n        retrigger = false;\n        if (shortest > 0) shortest--;\n      };\n      process.note = (semitones, on) => {\n        const at = held.indexOf(semitones);\n        if (at >= 0) held.splice(at, 1);\n        if (on) {\n          retrigger = held.length > 0 || shortest > 0 || at >= 0;\n          held.push(semitones);\n          note = semitones;\n          shortest = Math.ceil(SHORTEST_GATE_SECONDS * sampleRate2);\n        } else if (held.length) note = held[held.length - 1];\n      };\n      return process;\n    }\n  };\n\n  // src/core/modules/lfo.ts\n  var lfo = {\n    type: "lfo",\n    inputs: [],\n    outputs: ["sine", "tri", "saw", "square"],\n    params: [\n      { name: "rate", min: 0.02, max: 40, value: 2, log: true, unit: "Hz" },\n      { name: "level", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create(sampleRate2) {\n      let phase = 0;\n      return (_inputs, params, outputs) => {\n        const volts = AUDIO_VOLTS * params[1];\n        outputs[0] = volts * Math.sin(2 * Math.PI * phase);\n        outputs[1] = volts * (1 - 4 * Math.abs((phase + 0.25) % 1 - 0.5));\n        outputs[2] = volts * (2 * phase - 1);\n        outputs[3] = phase < 0.5 ? volts : -volts;\n        phase += params[0] / sampleRate2;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/mixer.ts\n  var CHANNELS = 4;\n  var numbers = Array.from({ length: CHANNELS }, (_, i) => i + 1);\n  var mixer = {\n    type: "mixer",\n    inputs: numbers.map((n) => `in${n}`),\n    outputs: ["out"],\n    params: numbers.map((n) => ({ name: `level${n}`, min: 0, max: 1, value: 0.7, smooth: true })),\n    create() {\n      return (inputs, params, outputs) => {\n        let sum = 0;\n        for (let i = 0; i < CHANNELS; i++) sum += inputs[i] * params[i];\n        outputs[0] = sum;\n      };\n    }\n  };\n\n  // src/core/modules/noise.ts\n  var instances = 0;\n  var noise = {\n    type: "noise",\n    inputs: [],\n    outputs: ["white", "pink"],\n    params: [],\n    create() {\n      let seed = (2654435769 ^ Math.imul(++instances, 2246822507)) >>> 0 || 1;\n      let b0 = 0;\n      let b1 = 0;\n      let b2 = 0;\n      return (_inputs, _params, outputs) => {\n        seed ^= seed << 13;\n        seed ^= seed >>> 17;\n        seed ^= seed << 5;\n        seed >>>= 0;\n        const white = seed / 2147483648 - 1;\n        b0 = 0.99765 * b0 + white * 0.099046;\n        b1 = 0.963 * b1 + white * 0.2965164;\n        b2 = 0.57 * b2 + white * 1.0526913;\n        outputs[0] = AUDIO_VOLTS * white;\n        outputs[1] = clamp(AUDIO_VOLTS * 0.2 * (b0 + b1 + b2 + white * 0.1848), -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/modules/reverb.ts\n  var COMBS = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];\n  var ALLPASSES = [556, 441, 341, 225];\n  var flush = (v) => v > -1e-12 && v < 1e-12 ? 0 : v;\n  var reverb = {\n    type: "reverb",\n    inputs: ["in"],\n    outputs: ["out"],\n    params: [\n      { name: "size", min: 0, max: 1, value: 0.6, smooth: true },\n      { name: "damp", min: 0, max: 1, value: 0.5, smooth: true },\n      { name: "mix", min: 0, max: 1, value: 0.3, smooth: true }\n    ],\n    create(sampleRate2) {\n      const line = (length) => ({ buffer: new Float32Array(Math.round(length * sampleRate2 / 44100)), at: 0, low: 0 });\n      const combs = COMBS.map(line);\n      const allpasses = ALLPASSES.map(line);\n      return (inputs, params, outputs) => {\n        const feedback = 0.7 + 0.28 * params[0];\n        const damp = 0.4 * params[1];\n        const dry = inputs[0];\n        let wet = 0;\n        for (let i = 0; i < combs.length; i++) {\n          const c = combs[i];\n          const echo = c.buffer[c.at];\n          c.low = flush(echo * (1 - damp) + c.low * damp);\n          c.buffer[c.at] = dry * 0.015 + c.low * feedback;\n          c.at = (c.at + 1) % c.buffer.length;\n          wet += echo;\n        }\n        for (let i = 0; i < allpasses.length; i++) {\n          const a = allpasses[i];\n          const stored = a.buffer[a.at];\n          a.buffer[a.at] = flush(wet + stored * 0.5);\n          a.at = (a.at + 1) % a.buffer.length;\n          wet = stored - wet;\n        }\n        outputs[0] = dry * (1 - params[2]) + 3 * wet * params[2];\n      };\n    }\n  };\n\n  // src/core/modules/vcf.ts\n  var LIMIT = 10;\n  var vcf = {\n    type: "vcf",\n    inputs: ["in", "cutoff"],\n    // cutoff: 1 V per octave at full depth\n    outputs: ["low", "band", "high"],\n    params: [\n      { name: "cutoff", min: 20, max: 12e3, value: 1e3, smooth: true, log: true, unit: "Hz" },\n      { name: "res", min: 0, max: 1, value: 0.2, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 0.5, smooth: true }\n    ],\n    create(sampleRate2) {\n      let s1 = 0;\n      let s2 = 0;\n      return (inputs, params, outputs) => {\n        const cutoff = clamp(params[0] * 2 ** (inputs[1] * params[2]), 10, sampleRate2 * 0.45);\n        const g = Math.tan(Math.PI * cutoff / sampleRate2);\n        const k = 2 - 1.9 * params[1];\n        const high = (inputs[0] - (k + g) * s1 - s2) / (1 + g * (g + k));\n        const band = g * high + s1;\n        const low = g * band + s2;\n        s1 = g * high + band;\n        s2 = g * band + low;\n        outputs[0] = clamp(low, -LIMIT, LIMIT);\n        outputs[1] = clamp(band, -LIMIT, LIMIT);\n        outputs[2] = clamp(high, -LIMIT, LIMIT);\n      };\n    }\n  };\n\n  // src/core/modules/clock.ts\n  var clock = {\n    type: "clock",\n    inputs: [],\n    outputs: ["gate"],\n    params: [{ name: "tempo", min: 40, max: 240, value: 110, unit: "BPM" }],\n    create(sampleRate2) {\n      let phase = 0;\n      let sixteenth = 0;\n      const process = (_inputs, params, outputs) => {\n        outputs[0] = phase < 0.5 ? AUDIO_VOLTS : 0;\n        phase += params[0] * 4 / 60 / sampleRate2;\n        if (phase >= 1) {\n          phase -= 1;\n          sixteenth = (sixteenth + 1) % 16;\n        }\n      };\n      process.position = () => (sixteenth + phase) / 16;\n      return process;\n    }\n  };\n\n  // src/core/modules/sequencer.ts\n  var STEPS = 16;\n  var SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];\n  var REST = -1;\n  var DEMO = [0, -1, 2, 3, -1, 5, 3, -1, 0, -1, 7, 5, -1, 3, 2, -1];\n  var sequencer = {\n    type: "seq",\n    inputs: ["clock"],\n    outputs: ["pitch", "gate"],\n    params: [],\n    data: { values: DEMO, min: REST, max: SCALE.length - 1 },\n    create() {\n      let step = -1;\n      let high = false;\n      const process = (inputs, _params, outputs, data) => {\n        const now = inputs[0] > AUDIO_VOLTS / 2;\n        if (now && !high) step = (step + 1) % STEPS;\n        high = now;\n        const row = step < 0 ? REST : data[step];\n        if (row !== REST) outputs[0] = SCALE[row] / 12;\n        outputs[1] = now && row !== REST ? AUDIO_VOLTS : 0;\n      };\n      process.position = () => step;\n      return process;\n    }\n  };\n\n  // src/core/modules/out.ts\n  var out = {\n    type: "out",\n    inputs: ["in"],\n    outputs: ["speaker"],\n    params: [\n      { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },\n      { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/capture.ts\n  var FRAME_SIZE = 256;\n  var Capture = class {\n    frame = new Float32Array(FRAME_SIZE);\n    filling = new Float32Array(FRAME_SIZE);\n    index = -1;\n    // -1: waiting for the trigger\n    waited = 0;\n    skipped = 0;\n    last = 0;\n    fresh = false;\n    /** step: number of samples per point of the frame. */\n    push(value, step) {\n      const rising = this.last < 0 && value >= 0;\n      this.last = value;\n      if (this.index < 0) {\n        if (!rising && ++this.waited < step * FRAME_SIZE * 2) return;\n        this.index = 0;\n        this.waited = 0;\n        this.skipped = step;\n      }\n      if (++this.skipped < step) return;\n      this.skipped -= step;\n      this.filling[this.index++] = value;\n      if (this.index === FRAME_SIZE) {\n        this.frame.set(this.filling);\n        this.fresh = true;\n        this.index = -1;\n      }\n    }\n    /** The latest complete frame, once. */\n    take() {\n      if (!this.fresh) return null;\n      this.fresh = false;\n      return this.frame.slice();\n    }\n  };\n\n  // src/core/modules/scope.ts\n  var scope = {\n    type: "scope",\n    inputs: ["in"],\n    outputs: [],\n    params: [{ name: "time", min: 2, max: 200, value: 20, log: true, unit: "ms" }],\n    // per screen\n    create(sampleRate2) {\n      const capture = new Capture();\n      return Object.assign(\n        (inputs, params) => {\n          capture.push(inputs[0], Math.max(1, params[0] * sampleRate2 / 1e3 / FRAME_SIZE));\n        },\n        { take: () => capture.take() }\n      );\n    }\n  };\n\n  // src/core/modules/vca.ts\n  var vca = {\n    type: "vca",\n    inputs: ["in", "cv"],\n    outputs: ["out"],\n    params: [\n      { name: "gain", min: 0, max: 1, value: 1, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = inputs[0] * clamp(params[0] + params[1] * inputs[1] / AUDIO_VOLTS, 0, 1);\n      };\n    }\n  };\n\n  // src/core/modules/vco.ts\n  function polyBlep(t, dt) {\n    if (t < dt) {\n      const x = t / dt;\n      return x + x - x * x - 1;\n    }\n    if (t > 1 - dt) {\n      const x = (t - 1) / dt;\n      return x * x + x + x + 1;\n    }\n    return 0;\n  }\n  var vco = {\n    type: "vco",\n    inputs: ["pitch"],\n    // 1 V per octave, added to freq\n    outputs: ["sine", "saw", "square"],\n    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true, log: true, unit: "Hz" }],\n    create(sampleRate2) {\n      let phase = 0;\n      return (inputs, params, outputs) => {\n        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate2 * 0.45);\n        const dt = freq / sampleRate2;\n        outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);\n        outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));\n        const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);\n        outputs[2] = AUDIO_VOLTS * square;\n        phase += dt;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/index.ts\n  var moduleTypes = new Map([clock, sequencer, keys, adsr, lfo, vco, noise, vcf, vca, mixer, delay, reverb, scope, out].map((m) => [m.type, m]));\n\n  // src/core/patch.ts\n  var SMOOTHING_SECONDS = 0.01;\n  var Patch = class {\n    sampleRate;\n    smoothing;\n    nodes = /* @__PURE__ */ new Map();\n    order = [];\n    speakers = [];\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smoothing = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    apply(command) {\n      switch (command.op) {\n        case "add":\n          this.add(command.type, command.id);\n          break;\n        case "remove":\n          this.remove(command.id);\n          break;\n        case "patch":\n          this.connect(command.from, command.to);\n          break;\n        case "unpatch":\n          this.disconnect(command.to);\n          break;\n        case "set":\n          this.set(command.target, command.value);\n          break;\n        case "step":\n          this.setStep(command.id, command.step, command.value);\n          break;\n        case "note":\n          this.node(command.id).process.note?.(command.note, command.on);\n          break;\n      }\n    }\n    add(typeName, id) {\n      const type = moduleTypes.get(typeName);\n      if (!type) throw new Error(`Unknown module type "${typeName}"`);\n      if (!/^[a-z][a-z0-9]*$/.test(id) || this.nodes.has(id)) throw new Error(`Invalid or used name "${id}"`);\n      const params = Float64Array.from(type.params, (p) => p.value);\n      this.nodes.set(id, {\n        id,\n        type,\n        process: type.create(this.sampleRate),\n        inputs: new Float64Array(type.inputs.length),\n        outputs: new Float64Array(type.outputs.length),\n        params,\n        targets: params.slice(),\n        data: Int8Array.from(type.data?.values ?? []),\n        cables: type.inputs.map(() => null),\n        peaks: new Float64Array(type.outputs.length)\n      });\n      this.sort();\n    }\n    remove(id) {\n      const node = this.node(id);\n      this.nodes.delete(id);\n      for (const other of this.nodes.values()) {\n        other.cables = other.cables.map((c) => c?.node === node ? null : c);\n      }\n      this.sort();\n    }\n    /** An input takes one cable (a new one replaces it), an output can feed many. */\n    connect(from, to) {\n      const [source, output] = this.port(from, (t) => t.outputs, "output");\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = { node: source, output };\n      this.sort();\n    }\n    disconnect(to) {\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = null;\n      this.sort();\n    }\n    set(target, value) {\n      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");\n      const spec = node.type.params[index];\n      node.targets[index] = clamp(spec.integer ? Math.round(value) : value, spec.min, spec.max);\n      if (!spec.smooth) node.params[index] = node.targets[index];\n    }\n    setStep(id, step, value) {\n      const node = this.node(id);\n      const spec = node.type.data;\n      if (!spec || !Number.isInteger(step) || step < 0 || step >= node.data.length) throw new Error(`No step ${step} in "${id}"`);\n      node.data[step] = Math.round(clamp(value, spec.min, spec.max));\n    }\n    node(id) {\n      const node = this.nodes.get(id);\n      if (!node) throw new Error(`No module "${id}"`);\n      return node;\n    }\n    port(path, names, kind) {\n      const [id, name] = path.split(".");\n      const node = this.node(id);\n      const index = names(node.type).indexOf(name);\n      if (index < 0) throw new Error(`No ${kind} "${path}"`);\n      return [node, index];\n    }\n    /**\n     * Sources are processed before their targets. In a feedback loop one cable has to point backwards:\n     * it delivers the value of the previous sample, which is the promised delay of exactly one sample.\n     */\n    sort() {\n      const visited = /* @__PURE__ */ new Set();\n      const order = [];\n      const visit = (node) => {\n        if (visited.has(node)) return;\n        visited.add(node);\n        for (const cable of node.cables) if (cable) visit(cable.node);\n        order.push(node);\n      };\n      this.nodes.forEach(visit);\n      this.order = order;\n      this.speakers = order.filter((n) => n.type.type === "out");\n    }\n    /** Computes one sample and returns the speaker signal in volts. */\n    next() {\n      const order = this.order;\n      for (let n = 0; n < order.length; n++) {\n        const node = order[n];\n        for (let i = 0; i < node.cables.length; i++) {\n          const cable = node.cables[i];\n          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;\n        }\n        const { params, targets } = node;\n        for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;\n        node.process(node.inputs, params, node.outputs, node.data);\n        const { outputs, peaks } = node;\n        for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));\n      }\n      let sum = 0;\n      for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];\n      return Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, sum));\n    }\n    /** Peak volts per output ("vco1.saw") since the last call. */\n    readLevels() {\n      const levels = {};\n      for (const node of this.nodes.values()) {\n        node.type.outputs.forEach((name, i) => levels[`${node.id}.${name}`] = node.peaks[i]);\n        node.peaks.fill(0);\n      }\n      return levels;\n    }\n    /** New frames of the scopes, by module name. */\n    readScopes() {\n      const frames = {};\n      for (const node of this.nodes.values()) {\n        const frame = node.process.take?.();\n        if (frame) frames[node.id] = frame;\n      }\n      return frames;\n    }\n    /** First unused name for a new module: vco1, vco2 \u2026 */\n    freeId(type) {\n      let n = 1;\n      while (this.nodes.has(type + n)) n++;\n      return type + n;\n    }\n    /** Where clocks and sequencers are right now, by module name. */\n    readPositions() {\n      const positions = {};\n      for (const node of this.nodes.values()) {\n        if (node.process.position) positions[node.id] = node.process.position();\n      }\n      return positions;\n    }\n    modules() {\n      return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data] }));\n    }\n    /** All cables as [from, to], for display and later for files. */\n    cables() {\n      const list = [];\n      for (const node of this.nodes.values()) {\n        node.cables.forEach((c, i) => {\n          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);\n        });\n      }\n      return list;\n    }\n    /** Commands that rebuild this patch. */\n    commands() {\n      const nodes = [...this.nodes.values()];\n      return [\n        ...nodes.map((n) => ({ op: "add", type: n.type.type, id: n.id })),\n        ...this.cables().map(([from, to]) => ({ op: "patch", from, to })),\n        ...nodes.flatMap((n) => [...n.data].map((value, step) => ({ op: "step", id: n.id, step, value }))),\n        ...nodes.flatMap((n) => n.type.params.map((p, i) => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] })))\n      ];\n    }\n  };\n\n  // src/worklets/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    patch = new Patch(sampleRate);\n    samples = 0;\n    /** Filled while recording and sent when full, nothing is allocated per sample. */\n    tape = new Float32Array(8192);\n    recorded = 0;\n    recording = false;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        try {\n          if (event.data.op === "record") this.record(event.data.on);\n          else this.patch.apply(event.data);\n        } catch (error) {\n          this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });\n        }\n      };\n    }\n    send(message) {\n      this.port.postMessage(message);\n    }\n    record(on) {\n      if (!on) {\n        this.sendTape();\n        this.send({ type: "recorded" });\n      }\n      this.recording = on;\n      this.recorded = 0;\n    }\n    sendTape() {\n      if (this.recorded) this.send({ type: "audio", samples: this.tape.slice(0, this.recorded) });\n      this.recorded = 0;\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.patch.next();\n        left[i] = volts / AUDIO_VOLTS;\n        if (this.recording) {\n          this.tape[this.recorded++] = left[i];\n          if (this.recorded === this.tape.length) this.sendTape();\n        }\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 30) {\n        this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes(), positions: this.patch.readPositions() });\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'], { type: "text/javascript" }));
     try {
       await target.audioWorklet.addModule(url);
     } catch {
       try {
-        await target.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/module.ts\n  var AUDIO_VOLTS = 5;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n\n  // src/core/modules/adsr.ts\n  var adsr = {\n    type: "adsr",\n    inputs: ["gate"],\n    outputs: ["env"],\n    params: [\n      { name: "attack", min: 1e-3, max: 2, value: 5e-3, log: true, unit: "s" },\n      { name: "decay", min: 5e-3, max: 2, value: 0.15, log: true, unit: "s" },\n      { name: "sustain", min: 0, max: 1, value: 0.4 },\n      { name: "release", min: 5e-3, max: 4, value: 0.2, log: true, unit: "s" }\n    ],\n    create(sampleRate2) {\n      let level = 0;\n      let high = false;\n      let attacking = false;\n      const share = (seconds) => 1 - Math.exp(-3 / (seconds * sampleRate2));\n      return (inputs, params, outputs) => {\n        const now = inputs[0] > AUDIO_VOLTS / 2;\n        if (now && !high) attacking = true;\n        high = now;\n        if (!now) {\n          attacking = false;\n          level -= level * share(params[3]);\n        } else if (attacking) {\n          level += 1 / (params[0] * sampleRate2);\n          if (level >= 1) {\n            level = 1;\n            attacking = false;\n          }\n        } else level += (params[2] - level) * share(params[1]);\n        outputs[0] = AUDIO_VOLTS * level;\n      };\n    }\n  };\n\n  // src/core/modules/delay.ts\n  var MAX_SECONDS = 2;\n  var delay = {\n    type: "delay",\n    inputs: ["in"],\n    outputs: ["out"],\n    params: [\n      { name: "time", min: 0.02, max: MAX_SECONDS, value: 0.3, smooth: true, log: true, unit: "s" },\n      { name: "feedback", min: 0, max: 0.95, value: 0.4, smooth: true },\n      { name: "mix", min: 0, max: 1, value: 0.35, smooth: true }\n    ],\n    create(sampleRate2) {\n      const buffer = new Float32Array(Math.ceil(MAX_SECONDS * sampleRate2) + 2);\n      let write = 0;\n      return (inputs, params, outputs) => {\n        const back = clamp(params[0] * sampleRate2, 1, buffer.length - 2);\n        const read = (write - back + buffer.length) % buffer.length;\n        const i = Math.floor(read);\n        const echo = buffer[i] + (buffer[(i + 1) % buffer.length] - buffer[i]) * (read - i);\n        buffer[write] = clamp(inputs[0] + echo * params[1], -20, 20);\n        write = (write + 1) % buffer.length;\n        outputs[0] = inputs[0] * (1 - params[2]) + echo * params[2];\n      };\n    }\n  };\n\n  // src/core/modules/lfo.ts\n  var lfo = {\n    type: "lfo",\n    inputs: [],\n    outputs: ["sine", "tri", "saw", "square"],\n    params: [\n      { name: "rate", min: 0.02, max: 40, value: 2, log: true, unit: "Hz" },\n      { name: "level", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create(sampleRate2) {\n      let phase = 0;\n      return (_inputs, params, outputs) => {\n        const volts = AUDIO_VOLTS * params[1];\n        outputs[0] = volts * Math.sin(2 * Math.PI * phase);\n        outputs[1] = volts * (1 - 4 * Math.abs((phase + 0.25) % 1 - 0.5));\n        outputs[2] = volts * (2 * phase - 1);\n        outputs[3] = phase < 0.5 ? volts : -volts;\n        phase += params[0] / sampleRate2;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/mixer.ts\n  var CHANNELS = 4;\n  var numbers = Array.from({ length: CHANNELS }, (_, i) => i + 1);\n  var mixer = {\n    type: "mixer",\n    inputs: numbers.map((n) => `in${n}`),\n    outputs: ["out"],\n    params: numbers.map((n) => ({ name: `level${n}`, min: 0, max: 1, value: 0.7, smooth: true })),\n    create() {\n      return (inputs, params, outputs) => {\n        let sum = 0;\n        for (let i = 0; i < CHANNELS; i++) sum += inputs[i] * params[i];\n        outputs[0] = sum;\n      };\n    }\n  };\n\n  // src/core/modules/noise.ts\n  var instances = 0;\n  var noise = {\n    type: "noise",\n    inputs: [],\n    outputs: ["white", "pink"],\n    params: [],\n    create() {\n      let seed = (2654435769 ^ Math.imul(++instances, 2246822507)) >>> 0 || 1;\n      let b0 = 0;\n      let b1 = 0;\n      let b2 = 0;\n      return (_inputs, _params, outputs) => {\n        seed ^= seed << 13;\n        seed ^= seed >>> 17;\n        seed ^= seed << 5;\n        seed >>>= 0;\n        const white = seed / 2147483648 - 1;\n        b0 = 0.99765 * b0 + white * 0.099046;\n        b1 = 0.963 * b1 + white * 0.2965164;\n        b2 = 0.57 * b2 + white * 1.0526913;\n        outputs[0] = AUDIO_VOLTS * white;\n        outputs[1] = clamp(AUDIO_VOLTS * 0.2 * (b0 + b1 + b2 + white * 0.1848), -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/modules/reverb.ts\n  var COMBS = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];\n  var ALLPASSES = [556, 441, 341, 225];\n  var flush = (v) => v > -1e-12 && v < 1e-12 ? 0 : v;\n  var reverb = {\n    type: "reverb",\n    inputs: ["in"],\n    outputs: ["out"],\n    params: [\n      { name: "size", min: 0, max: 1, value: 0.6, smooth: true },\n      { name: "damp", min: 0, max: 1, value: 0.5, smooth: true },\n      { name: "mix", min: 0, max: 1, value: 0.3, smooth: true }\n    ],\n    create(sampleRate2) {\n      const line = (length) => ({ buffer: new Float32Array(Math.round(length * sampleRate2 / 44100)), at: 0, low: 0 });\n      const combs = COMBS.map(line);\n      const allpasses = ALLPASSES.map(line);\n      return (inputs, params, outputs) => {\n        const feedback = 0.7 + 0.28 * params[0];\n        const damp = 0.4 * params[1];\n        const dry = inputs[0];\n        let wet = 0;\n        for (let i = 0; i < combs.length; i++) {\n          const c = combs[i];\n          const echo = c.buffer[c.at];\n          c.low = flush(echo * (1 - damp) + c.low * damp);\n          c.buffer[c.at] = dry * 0.015 + c.low * feedback;\n          c.at = (c.at + 1) % c.buffer.length;\n          wet += echo;\n        }\n        for (let i = 0; i < allpasses.length; i++) {\n          const a = allpasses[i];\n          const stored = a.buffer[a.at];\n          a.buffer[a.at] = flush(wet + stored * 0.5);\n          a.at = (a.at + 1) % a.buffer.length;\n          wet = stored - wet;\n        }\n        outputs[0] = dry * (1 - params[2]) + 3 * wet * params[2];\n      };\n    }\n  };\n\n  // src/core/modules/vcf.ts\n  var LIMIT = 10;\n  var vcf = {\n    type: "vcf",\n    inputs: ["in", "cutoff"],\n    // cutoff: 1 V per octave at full depth\n    outputs: ["low", "band", "high"],\n    params: [\n      { name: "cutoff", min: 20, max: 12e3, value: 1e3, smooth: true, log: true, unit: "Hz" },\n      { name: "res", min: 0, max: 1, value: 0.2, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 0.5, smooth: true }\n    ],\n    create(sampleRate2) {\n      let s1 = 0;\n      let s2 = 0;\n      return (inputs, params, outputs) => {\n        const cutoff = clamp(params[0] * 2 ** (inputs[1] * params[2]), 10, sampleRate2 * 0.45);\n        const g = Math.tan(Math.PI * cutoff / sampleRate2);\n        const k = 2 - 1.9 * params[1];\n        const high = (inputs[0] - (k + g) * s1 - s2) / (1 + g * (g + k));\n        const band = g * high + s1;\n        const low = g * band + s2;\n        s1 = g * high + band;\n        s2 = g * band + low;\n        outputs[0] = clamp(low, -LIMIT, LIMIT);\n        outputs[1] = clamp(band, -LIMIT, LIMIT);\n        outputs[2] = clamp(high, -LIMIT, LIMIT);\n      };\n    }\n  };\n\n  // src/core/modules/clock.ts\n  var clock = {\n    type: "clock",\n    inputs: [],\n    outputs: ["gate"],\n    params: [{ name: "tempo", min: 40, max: 240, value: 110, unit: "BPM" }],\n    create(sampleRate2) {\n      let phase = 0;\n      let sixteenth = 0;\n      const process = (_inputs, params, outputs) => {\n        outputs[0] = phase < 0.5 ? AUDIO_VOLTS : 0;\n        phase += params[0] * 4 / 60 / sampleRate2;\n        if (phase >= 1) {\n          phase -= 1;\n          sixteenth = (sixteenth + 1) % 16;\n        }\n      };\n      process.position = () => (sixteenth + phase) / 16;\n      return process;\n    }\n  };\n\n  // src/core/modules/sequencer.ts\n  var STEPS = 16;\n  var SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];\n  var REST = -1;\n  var DEMO = [0, -1, 2, 3, -1, 5, 3, -1, 0, -1, 7, 5, -1, 3, 2, -1];\n  var sequencer = {\n    type: "seq",\n    inputs: ["clock"],\n    outputs: ["pitch", "gate"],\n    params: [],\n    data: { values: DEMO, min: REST, max: SCALE.length - 1 },\n    create() {\n      let step = -1;\n      let high = false;\n      const process = (inputs, _params, outputs, data) => {\n        const now = inputs[0] > AUDIO_VOLTS / 2;\n        if (now && !high) step = (step + 1) % STEPS;\n        high = now;\n        const row = step < 0 ? REST : data[step];\n        if (row !== REST) outputs[0] = SCALE[row] / 12;\n        outputs[1] = now && row !== REST ? AUDIO_VOLTS : 0;\n      };\n      process.position = () => step;\n      return process;\n    }\n  };\n\n  // src/core/modules/out.ts\n  var out = {\n    type: "out",\n    inputs: ["in"],\n    outputs: ["speaker"],\n    params: [\n      { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },\n      { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/capture.ts\n  var FRAME_SIZE = 256;\n  var Capture = class {\n    frame = new Float32Array(FRAME_SIZE);\n    filling = new Float32Array(FRAME_SIZE);\n    index = -1;\n    // -1: waiting for the trigger\n    waited = 0;\n    skipped = 0;\n    last = 0;\n    fresh = false;\n    /** step: number of samples per point of the frame. */\n    push(value, step) {\n      const rising = this.last < 0 && value >= 0;\n      this.last = value;\n      if (this.index < 0) {\n        if (!rising && ++this.waited < step * FRAME_SIZE * 2) return;\n        this.index = 0;\n        this.waited = 0;\n        this.skipped = step;\n      }\n      if (++this.skipped < step) return;\n      this.skipped -= step;\n      this.filling[this.index++] = value;\n      if (this.index === FRAME_SIZE) {\n        this.frame.set(this.filling);\n        this.fresh = true;\n        this.index = -1;\n      }\n    }\n    /** The latest complete frame, once. */\n    take() {\n      if (!this.fresh) return null;\n      this.fresh = false;\n      return this.frame.slice();\n    }\n  };\n\n  // src/core/modules/scope.ts\n  var scope = {\n    type: "scope",\n    inputs: ["in"],\n    outputs: [],\n    params: [{ name: "time", min: 2, max: 200, value: 20, log: true, unit: "ms" }],\n    // per screen\n    create(sampleRate2) {\n      const capture = new Capture();\n      return Object.assign(\n        (inputs, params) => {\n          capture.push(inputs[0], Math.max(1, params[0] * sampleRate2 / 1e3 / FRAME_SIZE));\n        },\n        { take: () => capture.take() }\n      );\n    }\n  };\n\n  // src/core/modules/vca.ts\n  var vca = {\n    type: "vca",\n    inputs: ["in", "cv"],\n    outputs: ["out"],\n    params: [\n      { name: "gain", min: 0, max: 1, value: 1, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = inputs[0] * clamp(params[0] + params[1] * inputs[1] / AUDIO_VOLTS, 0, 1);\n      };\n    }\n  };\n\n  // src/core/modules/vco.ts\n  function polyBlep(t, dt) {\n    if (t < dt) {\n      const x = t / dt;\n      return x + x - x * x - 1;\n    }\n    if (t > 1 - dt) {\n      const x = (t - 1) / dt;\n      return x * x + x + x + 1;\n    }\n    return 0;\n  }\n  var vco = {\n    type: "vco",\n    inputs: ["pitch"],\n    // 1 V per octave, added to freq\n    outputs: ["sine", "saw", "square"],\n    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true, log: true, unit: "Hz" }],\n    create(sampleRate2) {\n      let phase = 0;\n      return (inputs, params, outputs) => {\n        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate2 * 0.45);\n        const dt = freq / sampleRate2;\n        outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);\n        outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));\n        const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);\n        outputs[2] = AUDIO_VOLTS * square;\n        phase += dt;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/index.ts\n  var moduleTypes = new Map([clock, sequencer, adsr, lfo, vco, noise, vcf, vca, mixer, delay, reverb, scope, out].map((m) => [m.type, m]));\n\n  // src/core/patch.ts\n  var SMOOTHING_SECONDS = 0.01;\n  var Patch = class {\n    sampleRate;\n    smoothing;\n    nodes = /* @__PURE__ */ new Map();\n    order = [];\n    speakers = [];\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smoothing = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    apply(command) {\n      switch (command.op) {\n        case "add":\n          this.add(command.type, command.id);\n          break;\n        case "remove":\n          this.remove(command.id);\n          break;\n        case "patch":\n          this.connect(command.from, command.to);\n          break;\n        case "unpatch":\n          this.disconnect(command.to);\n          break;\n        case "set":\n          this.set(command.target, command.value);\n          break;\n        case "step":\n          this.setStep(command.id, command.step, command.value);\n          break;\n      }\n    }\n    add(typeName, id) {\n      const type = moduleTypes.get(typeName);\n      if (!type) throw new Error(`Unknown module type "${typeName}"`);\n      if (!/^[a-z][a-z0-9]*$/.test(id) || this.nodes.has(id)) throw new Error(`Invalid or used name "${id}"`);\n      const params = Float64Array.from(type.params, (p) => p.value);\n      this.nodes.set(id, {\n        id,\n        type,\n        process: type.create(this.sampleRate),\n        inputs: new Float64Array(type.inputs.length),\n        outputs: new Float64Array(type.outputs.length),\n        params,\n        targets: params.slice(),\n        data: Int8Array.from(type.data?.values ?? []),\n        cables: type.inputs.map(() => null),\n        peaks: new Float64Array(type.outputs.length)\n      });\n      this.sort();\n    }\n    remove(id) {\n      const node = this.node(id);\n      this.nodes.delete(id);\n      for (const other of this.nodes.values()) {\n        other.cables = other.cables.map((c) => c?.node === node ? null : c);\n      }\n      this.sort();\n    }\n    /** An input takes one cable (a new one replaces it), an output can feed many. */\n    connect(from, to) {\n      const [source, output] = this.port(from, (t) => t.outputs, "output");\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = { node: source, output };\n      this.sort();\n    }\n    disconnect(to) {\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = null;\n      this.sort();\n    }\n    set(target, value) {\n      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");\n      const spec = node.type.params[index];\n      node.targets[index] = clamp(value, spec.min, spec.max);\n      if (!spec.smooth) node.params[index] = node.targets[index];\n    }\n    setStep(id, step, value) {\n      const node = this.node(id);\n      const spec = node.type.data;\n      if (!spec || !Number.isInteger(step) || step < 0 || step >= node.data.length) throw new Error(`No step ${step} in "${id}"`);\n      node.data[step] = Math.round(clamp(value, spec.min, spec.max));\n    }\n    node(id) {\n      const node = this.nodes.get(id);\n      if (!node) throw new Error(`No module "${id}"`);\n      return node;\n    }\n    port(path, names, kind) {\n      const [id, name] = path.split(".");\n      const node = this.node(id);\n      const index = names(node.type).indexOf(name);\n      if (index < 0) throw new Error(`No ${kind} "${path}"`);\n      return [node, index];\n    }\n    /**\n     * Sources are processed before their targets. In a feedback loop one cable has to point backwards:\n     * it delivers the value of the previous sample, which is the promised delay of exactly one sample.\n     */\n    sort() {\n      const visited = /* @__PURE__ */ new Set();\n      const order = [];\n      const visit = (node) => {\n        if (visited.has(node)) return;\n        visited.add(node);\n        for (const cable of node.cables) if (cable) visit(cable.node);\n        order.push(node);\n      };\n      this.nodes.forEach(visit);\n      this.order = order;\n      this.speakers = order.filter((n) => n.type.type === "out");\n    }\n    /** Computes one sample and returns the speaker signal in volts. */\n    next() {\n      const order = this.order;\n      for (let n = 0; n < order.length; n++) {\n        const node = order[n];\n        for (let i = 0; i < node.cables.length; i++) {\n          const cable = node.cables[i];\n          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;\n        }\n        const { params, targets } = node;\n        for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;\n        node.process(node.inputs, params, node.outputs, node.data);\n        const { outputs, peaks } = node;\n        for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));\n      }\n      let sum = 0;\n      for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];\n      return Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, sum));\n    }\n    /** Peak volts per output ("vco1.saw") since the last call. */\n    readLevels() {\n      const levels = {};\n      for (const node of this.nodes.values()) {\n        node.type.outputs.forEach((name, i) => levels[`${node.id}.${name}`] = node.peaks[i]);\n        node.peaks.fill(0);\n      }\n      return levels;\n    }\n    /** New frames of the scopes, by module name. */\n    readScopes() {\n      const frames = {};\n      for (const node of this.nodes.values()) {\n        const frame = node.process.take?.();\n        if (frame) frames[node.id] = frame;\n      }\n      return frames;\n    }\n    /** First unused name for a new module: vco1, vco2 \u2026 */\n    freeId(type) {\n      let n = 1;\n      while (this.nodes.has(type + n)) n++;\n      return type + n;\n    }\n    /** Where clocks and sequencers are right now, by module name. */\n    readPositions() {\n      const positions = {};\n      for (const node of this.nodes.values()) {\n        if (node.process.position) positions[node.id] = node.process.position();\n      }\n      return positions;\n    }\n    modules() {\n      return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data] }));\n    }\n    /** All cables as [from, to], for display and later for files. */\n    cables() {\n      const list = [];\n      for (const node of this.nodes.values()) {\n        node.cables.forEach((c, i) => {\n          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);\n        });\n      }\n      return list;\n    }\n    /** Commands that rebuild this patch. */\n    commands() {\n      const nodes = [...this.nodes.values()];\n      return [\n        ...nodes.map((n) => ({ op: "add", type: n.type.type, id: n.id })),\n        ...this.cables().map(([from, to]) => ({ op: "patch", from, to })),\n        ...nodes.flatMap((n) => [...n.data].map((value, step) => ({ op: "step", id: n.id, step, value }))),\n        ...nodes.flatMap((n) => n.type.params.map((p, i) => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] })))\n      ];\n    }\n  };\n\n  // src/worklets/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    patch = new Patch(sampleRate);\n    samples = 0;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        try {\n          this.patch.apply(event.data);\n        } catch (error) {\n          this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });\n        }\n      };\n    }\n    send(message) {\n      this.port.postMessage(message);\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.patch.next();\n        left[i] = volts / AUDIO_VOLTS;\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 30) {\n        this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes(), positions: this.patch.readPositions() });\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'));
+        await target.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/module.ts\n  var AUDIO_VOLTS = 5;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n\n  // src/core/modules/adsr.ts\n  var adsr = {\n    type: "adsr",\n    inputs: ["gate"],\n    outputs: ["env"],\n    params: [\n      { name: "attack", min: 1e-3, max: 2, value: 5e-3, log: true, unit: "s" },\n      { name: "decay", min: 5e-3, max: 2, value: 0.15, log: true, unit: "s" },\n      { name: "sustain", min: 0, max: 1, value: 0.4 },\n      { name: "release", min: 5e-3, max: 4, value: 0.2, log: true, unit: "s" }\n    ],\n    create(sampleRate2) {\n      let level = 0;\n      let high = false;\n      let attacking = false;\n      const share = (seconds) => 1 - Math.exp(-3 / (seconds * sampleRate2));\n      return (inputs, params, outputs) => {\n        const now = inputs[0] > AUDIO_VOLTS / 2;\n        if (now && !high) attacking = true;\n        high = now;\n        if (!now) {\n          attacking = false;\n          level -= level * share(params[3]);\n        } else if (attacking) {\n          level += 1 / (params[0] * sampleRate2);\n          if (level >= 1) {\n            level = 1;\n            attacking = false;\n          }\n        } else level += (params[2] - level) * share(params[1]);\n        outputs[0] = AUDIO_VOLTS * level;\n      };\n    }\n  };\n\n  // src/core/modules/delay.ts\n  var MAX_SECONDS = 2;\n  var delay = {\n    type: "delay",\n    inputs: ["in"],\n    outputs: ["out"],\n    params: [\n      { name: "time", min: 0.02, max: MAX_SECONDS, value: 0.3, smooth: true, log: true, unit: "s" },\n      { name: "feedback", min: 0, max: 0.95, value: 0.4, smooth: true },\n      { name: "mix", min: 0, max: 1, value: 0.35, smooth: true }\n    ],\n    create(sampleRate2) {\n      const buffer = new Float32Array(Math.ceil(MAX_SECONDS * sampleRate2) + 2);\n      let write = 0;\n      return (inputs, params, outputs) => {\n        const back = clamp(params[0] * sampleRate2, 1, buffer.length - 2);\n        const read = (write - back + buffer.length) % buffer.length;\n        const i = Math.floor(read);\n        const echo = buffer[i] + (buffer[(i + 1) % buffer.length] - buffer[i]) * (read - i);\n        buffer[write] = clamp(inputs[0] + echo * params[1], -20, 20);\n        write = (write + 1) % buffer.length;\n        outputs[0] = inputs[0] * (1 - params[2]) + echo * params[2];\n      };\n    }\n  };\n\n  // src/core/modules/keys.ts\n  var SHORTEST_GATE_SECONDS = 5e-3;\n  var keys = {\n    type: "keys",\n    inputs: [],\n    outputs: ["pitch", "gate"],\n    params: [\n      { name: "octave", min: -2, max: 2, value: 0, integer: true, unit: "oct" },\n      { name: "glide", min: 0, max: 0.5, value: 0, unit: "s" }\n    ],\n    create(sampleRate2) {\n      const held = [];\n      let note = 0;\n      let pitch = null;\n      let shortest = 0;\n      let retrigger = false;\n      const process = (_inputs, params, outputs) => {\n        const target = params[0] + note / 12;\n        const seconds = params[1];\n        if (pitch === null || seconds <= 0) pitch = target;\n        else pitch += (target - pitch) * (1 - Math.exp(-3 / (seconds * sampleRate2)));\n        outputs[0] = pitch;\n        outputs[1] = !retrigger && (held.length > 0 || shortest > 0) ? AUDIO_VOLTS : 0;\n        retrigger = false;\n        if (shortest > 0) shortest--;\n      };\n      process.note = (semitones, on) => {\n        const at = held.indexOf(semitones);\n        if (at >= 0) held.splice(at, 1);\n        if (on) {\n          retrigger = held.length > 0 || shortest > 0 || at >= 0;\n          held.push(semitones);\n          note = semitones;\n          shortest = Math.ceil(SHORTEST_GATE_SECONDS * sampleRate2);\n        } else if (held.length) note = held[held.length - 1];\n      };\n      return process;\n    }\n  };\n\n  // src/core/modules/lfo.ts\n  var lfo = {\n    type: "lfo",\n    inputs: [],\n    outputs: ["sine", "tri", "saw", "square"],\n    params: [\n      { name: "rate", min: 0.02, max: 40, value: 2, log: true, unit: "Hz" },\n      { name: "level", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create(sampleRate2) {\n      let phase = 0;\n      return (_inputs, params, outputs) => {\n        const volts = AUDIO_VOLTS * params[1];\n        outputs[0] = volts * Math.sin(2 * Math.PI * phase);\n        outputs[1] = volts * (1 - 4 * Math.abs((phase + 0.25) % 1 - 0.5));\n        outputs[2] = volts * (2 * phase - 1);\n        outputs[3] = phase < 0.5 ? volts : -volts;\n        phase += params[0] / sampleRate2;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/mixer.ts\n  var CHANNELS = 4;\n  var numbers = Array.from({ length: CHANNELS }, (_, i) => i + 1);\n  var mixer = {\n    type: "mixer",\n    inputs: numbers.map((n) => `in${n}`),\n    outputs: ["out"],\n    params: numbers.map((n) => ({ name: `level${n}`, min: 0, max: 1, value: 0.7, smooth: true })),\n    create() {\n      return (inputs, params, outputs) => {\n        let sum = 0;\n        for (let i = 0; i < CHANNELS; i++) sum += inputs[i] * params[i];\n        outputs[0] = sum;\n      };\n    }\n  };\n\n  // src/core/modules/noise.ts\n  var instances = 0;\n  var noise = {\n    type: "noise",\n    inputs: [],\n    outputs: ["white", "pink"],\n    params: [],\n    create() {\n      let seed = (2654435769 ^ Math.imul(++instances, 2246822507)) >>> 0 || 1;\n      let b0 = 0;\n      let b1 = 0;\n      let b2 = 0;\n      return (_inputs, _params, outputs) => {\n        seed ^= seed << 13;\n        seed ^= seed >>> 17;\n        seed ^= seed << 5;\n        seed >>>= 0;\n        const white = seed / 2147483648 - 1;\n        b0 = 0.99765 * b0 + white * 0.099046;\n        b1 = 0.963 * b1 + white * 0.2965164;\n        b2 = 0.57 * b2 + white * 1.0526913;\n        outputs[0] = AUDIO_VOLTS * white;\n        outputs[1] = clamp(AUDIO_VOLTS * 0.2 * (b0 + b1 + b2 + white * 0.1848), -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/modules/reverb.ts\n  var COMBS = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];\n  var ALLPASSES = [556, 441, 341, 225];\n  var flush = (v) => v > -1e-12 && v < 1e-12 ? 0 : v;\n  var reverb = {\n    type: "reverb",\n    inputs: ["in"],\n    outputs: ["out"],\n    params: [\n      { name: "size", min: 0, max: 1, value: 0.6, smooth: true },\n      { name: "damp", min: 0, max: 1, value: 0.5, smooth: true },\n      { name: "mix", min: 0, max: 1, value: 0.3, smooth: true }\n    ],\n    create(sampleRate2) {\n      const line = (length) => ({ buffer: new Float32Array(Math.round(length * sampleRate2 / 44100)), at: 0, low: 0 });\n      const combs = COMBS.map(line);\n      const allpasses = ALLPASSES.map(line);\n      return (inputs, params, outputs) => {\n        const feedback = 0.7 + 0.28 * params[0];\n        const damp = 0.4 * params[1];\n        const dry = inputs[0];\n        let wet = 0;\n        for (let i = 0; i < combs.length; i++) {\n          const c = combs[i];\n          const echo = c.buffer[c.at];\n          c.low = flush(echo * (1 - damp) + c.low * damp);\n          c.buffer[c.at] = dry * 0.015 + c.low * feedback;\n          c.at = (c.at + 1) % c.buffer.length;\n          wet += echo;\n        }\n        for (let i = 0; i < allpasses.length; i++) {\n          const a = allpasses[i];\n          const stored = a.buffer[a.at];\n          a.buffer[a.at] = flush(wet + stored * 0.5);\n          a.at = (a.at + 1) % a.buffer.length;\n          wet = stored - wet;\n        }\n        outputs[0] = dry * (1 - params[2]) + 3 * wet * params[2];\n      };\n    }\n  };\n\n  // src/core/modules/vcf.ts\n  var LIMIT = 10;\n  var vcf = {\n    type: "vcf",\n    inputs: ["in", "cutoff"],\n    // cutoff: 1 V per octave at full depth\n    outputs: ["low", "band", "high"],\n    params: [\n      { name: "cutoff", min: 20, max: 12e3, value: 1e3, smooth: true, log: true, unit: "Hz" },\n      { name: "res", min: 0, max: 1, value: 0.2, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 0.5, smooth: true }\n    ],\n    create(sampleRate2) {\n      let s1 = 0;\n      let s2 = 0;\n      return (inputs, params, outputs) => {\n        const cutoff = clamp(params[0] * 2 ** (inputs[1] * params[2]), 10, sampleRate2 * 0.45);\n        const g = Math.tan(Math.PI * cutoff / sampleRate2);\n        const k = 2 - 1.9 * params[1];\n        const high = (inputs[0] - (k + g) * s1 - s2) / (1 + g * (g + k));\n        const band = g * high + s1;\n        const low = g * band + s2;\n        s1 = g * high + band;\n        s2 = g * band + low;\n        outputs[0] = clamp(low, -LIMIT, LIMIT);\n        outputs[1] = clamp(band, -LIMIT, LIMIT);\n        outputs[2] = clamp(high, -LIMIT, LIMIT);\n      };\n    }\n  };\n\n  // src/core/modules/clock.ts\n  var clock = {\n    type: "clock",\n    inputs: [],\n    outputs: ["gate"],\n    params: [{ name: "tempo", min: 40, max: 240, value: 110, unit: "BPM" }],\n    create(sampleRate2) {\n      let phase = 0;\n      let sixteenth = 0;\n      const process = (_inputs, params, outputs) => {\n        outputs[0] = phase < 0.5 ? AUDIO_VOLTS : 0;\n        phase += params[0] * 4 / 60 / sampleRate2;\n        if (phase >= 1) {\n          phase -= 1;\n          sixteenth = (sixteenth + 1) % 16;\n        }\n      };\n      process.position = () => (sixteenth + phase) / 16;\n      return process;\n    }\n  };\n\n  // src/core/modules/sequencer.ts\n  var STEPS = 16;\n  var SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];\n  var REST = -1;\n  var DEMO = [0, -1, 2, 3, -1, 5, 3, -1, 0, -1, 7, 5, -1, 3, 2, -1];\n  var sequencer = {\n    type: "seq",\n    inputs: ["clock"],\n    outputs: ["pitch", "gate"],\n    params: [],\n    data: { values: DEMO, min: REST, max: SCALE.length - 1 },\n    create() {\n      let step = -1;\n      let high = false;\n      const process = (inputs, _params, outputs, data) => {\n        const now = inputs[0] > AUDIO_VOLTS / 2;\n        if (now && !high) step = (step + 1) % STEPS;\n        high = now;\n        const row = step < 0 ? REST : data[step];\n        if (row !== REST) outputs[0] = SCALE[row] / 12;\n        outputs[1] = now && row !== REST ? AUDIO_VOLTS : 0;\n      };\n      process.position = () => step;\n      return process;\n    }\n  };\n\n  // src/core/modules/out.ts\n  var out = {\n    type: "out",\n    inputs: ["in"],\n    outputs: ["speaker"],\n    params: [\n      { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },\n      { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/capture.ts\n  var FRAME_SIZE = 256;\n  var Capture = class {\n    frame = new Float32Array(FRAME_SIZE);\n    filling = new Float32Array(FRAME_SIZE);\n    index = -1;\n    // -1: waiting for the trigger\n    waited = 0;\n    skipped = 0;\n    last = 0;\n    fresh = false;\n    /** step: number of samples per point of the frame. */\n    push(value, step) {\n      const rising = this.last < 0 && value >= 0;\n      this.last = value;\n      if (this.index < 0) {\n        if (!rising && ++this.waited < step * FRAME_SIZE * 2) return;\n        this.index = 0;\n        this.waited = 0;\n        this.skipped = step;\n      }\n      if (++this.skipped < step) return;\n      this.skipped -= step;\n      this.filling[this.index++] = value;\n      if (this.index === FRAME_SIZE) {\n        this.frame.set(this.filling);\n        this.fresh = true;\n        this.index = -1;\n      }\n    }\n    /** The latest complete frame, once. */\n    take() {\n      if (!this.fresh) return null;\n      this.fresh = false;\n      return this.frame.slice();\n    }\n  };\n\n  // src/core/modules/scope.ts\n  var scope = {\n    type: "scope",\n    inputs: ["in"],\n    outputs: [],\n    params: [{ name: "time", min: 2, max: 200, value: 20, log: true, unit: "ms" }],\n    // per screen\n    create(sampleRate2) {\n      const capture = new Capture();\n      return Object.assign(\n        (inputs, params) => {\n          capture.push(inputs[0], Math.max(1, params[0] * sampleRate2 / 1e3 / FRAME_SIZE));\n        },\n        { take: () => capture.take() }\n      );\n    }\n  };\n\n  // src/core/modules/vca.ts\n  var vca = {\n    type: "vca",\n    inputs: ["in", "cv"],\n    outputs: ["out"],\n    params: [\n      { name: "gain", min: 0, max: 1, value: 1, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = inputs[0] * clamp(params[0] + params[1] * inputs[1] / AUDIO_VOLTS, 0, 1);\n      };\n    }\n  };\n\n  // src/core/modules/vco.ts\n  function polyBlep(t, dt) {\n    if (t < dt) {\n      const x = t / dt;\n      return x + x - x * x - 1;\n    }\n    if (t > 1 - dt) {\n      const x = (t - 1) / dt;\n      return x * x + x + x + 1;\n    }\n    return 0;\n  }\n  var vco = {\n    type: "vco",\n    inputs: ["pitch"],\n    // 1 V per octave, added to freq\n    outputs: ["sine", "saw", "square"],\n    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true, log: true, unit: "Hz" }],\n    create(sampleRate2) {\n      let phase = 0;\n      return (inputs, params, outputs) => {\n        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate2 * 0.45);\n        const dt = freq / sampleRate2;\n        outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);\n        outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));\n        const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);\n        outputs[2] = AUDIO_VOLTS * square;\n        phase += dt;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/index.ts\n  var moduleTypes = new Map([clock, sequencer, keys, adsr, lfo, vco, noise, vcf, vca, mixer, delay, reverb, scope, out].map((m) => [m.type, m]));\n\n  // src/core/patch.ts\n  var SMOOTHING_SECONDS = 0.01;\n  var Patch = class {\n    sampleRate;\n    smoothing;\n    nodes = /* @__PURE__ */ new Map();\n    order = [];\n    speakers = [];\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smoothing = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    apply(command) {\n      switch (command.op) {\n        case "add":\n          this.add(command.type, command.id);\n          break;\n        case "remove":\n          this.remove(command.id);\n          break;\n        case "patch":\n          this.connect(command.from, command.to);\n          break;\n        case "unpatch":\n          this.disconnect(command.to);\n          break;\n        case "set":\n          this.set(command.target, command.value);\n          break;\n        case "step":\n          this.setStep(command.id, command.step, command.value);\n          break;\n        case "note":\n          this.node(command.id).process.note?.(command.note, command.on);\n          break;\n      }\n    }\n    add(typeName, id) {\n      const type = moduleTypes.get(typeName);\n      if (!type) throw new Error(`Unknown module type "${typeName}"`);\n      if (!/^[a-z][a-z0-9]*$/.test(id) || this.nodes.has(id)) throw new Error(`Invalid or used name "${id}"`);\n      const params = Float64Array.from(type.params, (p) => p.value);\n      this.nodes.set(id, {\n        id,\n        type,\n        process: type.create(this.sampleRate),\n        inputs: new Float64Array(type.inputs.length),\n        outputs: new Float64Array(type.outputs.length),\n        params,\n        targets: params.slice(),\n        data: Int8Array.from(type.data?.values ?? []),\n        cables: type.inputs.map(() => null),\n        peaks: new Float64Array(type.outputs.length)\n      });\n      this.sort();\n    }\n    remove(id) {\n      const node = this.node(id);\n      this.nodes.delete(id);\n      for (const other of this.nodes.values()) {\n        other.cables = other.cables.map((c) => c?.node === node ? null : c);\n      }\n      this.sort();\n    }\n    /** An input takes one cable (a new one replaces it), an output can feed many. */\n    connect(from, to) {\n      const [source, output] = this.port(from, (t) => t.outputs, "output");\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = { node: source, output };\n      this.sort();\n    }\n    disconnect(to) {\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = null;\n      this.sort();\n    }\n    set(target, value) {\n      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");\n      const spec = node.type.params[index];\n      node.targets[index] = clamp(spec.integer ? Math.round(value) : value, spec.min, spec.max);\n      if (!spec.smooth) node.params[index] = node.targets[index];\n    }\n    setStep(id, step, value) {\n      const node = this.node(id);\n      const spec = node.type.data;\n      if (!spec || !Number.isInteger(step) || step < 0 || step >= node.data.length) throw new Error(`No step ${step} in "${id}"`);\n      node.data[step] = Math.round(clamp(value, spec.min, spec.max));\n    }\n    node(id) {\n      const node = this.nodes.get(id);\n      if (!node) throw new Error(`No module "${id}"`);\n      return node;\n    }\n    port(path, names, kind) {\n      const [id, name] = path.split(".");\n      const node = this.node(id);\n      const index = names(node.type).indexOf(name);\n      if (index < 0) throw new Error(`No ${kind} "${path}"`);\n      return [node, index];\n    }\n    /**\n     * Sources are processed before their targets. In a feedback loop one cable has to point backwards:\n     * it delivers the value of the previous sample, which is the promised delay of exactly one sample.\n     */\n    sort() {\n      const visited = /* @__PURE__ */ new Set();\n      const order = [];\n      const visit = (node) => {\n        if (visited.has(node)) return;\n        visited.add(node);\n        for (const cable of node.cables) if (cable) visit(cable.node);\n        order.push(node);\n      };\n      this.nodes.forEach(visit);\n      this.order = order;\n      this.speakers = order.filter((n) => n.type.type === "out");\n    }\n    /** Computes one sample and returns the speaker signal in volts. */\n    next() {\n      const order = this.order;\n      for (let n = 0; n < order.length; n++) {\n        const node = order[n];\n        for (let i = 0; i < node.cables.length; i++) {\n          const cable = node.cables[i];\n          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;\n        }\n        const { params, targets } = node;\n        for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;\n        node.process(node.inputs, params, node.outputs, node.data);\n        const { outputs, peaks } = node;\n        for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));\n      }\n      let sum = 0;\n      for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];\n      return Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, sum));\n    }\n    /** Peak volts per output ("vco1.saw") since the last call. */\n    readLevels() {\n      const levels = {};\n      for (const node of this.nodes.values()) {\n        node.type.outputs.forEach((name, i) => levels[`${node.id}.${name}`] = node.peaks[i]);\n        node.peaks.fill(0);\n      }\n      return levels;\n    }\n    /** New frames of the scopes, by module name. */\n    readScopes() {\n      const frames = {};\n      for (const node of this.nodes.values()) {\n        const frame = node.process.take?.();\n        if (frame) frames[node.id] = frame;\n      }\n      return frames;\n    }\n    /** First unused name for a new module: vco1, vco2 \u2026 */\n    freeId(type) {\n      let n = 1;\n      while (this.nodes.has(type + n)) n++;\n      return type + n;\n    }\n    /** Where clocks and sequencers are right now, by module name. */\n    readPositions() {\n      const positions = {};\n      for (const node of this.nodes.values()) {\n        if (node.process.position) positions[node.id] = node.process.position();\n      }\n      return positions;\n    }\n    modules() {\n      return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data] }));\n    }\n    /** All cables as [from, to], for display and later for files. */\n    cables() {\n      const list = [];\n      for (const node of this.nodes.values()) {\n        node.cables.forEach((c, i) => {\n          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);\n        });\n      }\n      return list;\n    }\n    /** Commands that rebuild this patch. */\n    commands() {\n      const nodes = [...this.nodes.values()];\n      return [\n        ...nodes.map((n) => ({ op: "add", type: n.type.type, id: n.id })),\n        ...this.cables().map(([from, to]) => ({ op: "patch", from, to })),\n        ...nodes.flatMap((n) => [...n.data].map((value, step) => ({ op: "step", id: n.id, step, value }))),\n        ...nodes.flatMap((n) => n.type.params.map((p, i) => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] })))\n      ];\n    }\n  };\n\n  // src/worklets/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    patch = new Patch(sampleRate);\n    samples = 0;\n    /** Filled while recording and sent when full, nothing is allocated per sample. */\n    tape = new Float32Array(8192);\n    recorded = 0;\n    recording = false;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        try {\n          if (event.data.op === "record") this.record(event.data.on);\n          else this.patch.apply(event.data);\n        } catch (error) {\n          this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });\n        }\n      };\n    }\n    send(message) {\n      this.port.postMessage(message);\n    }\n    record(on) {\n      if (!on) {\n        this.sendTape();\n        this.send({ type: "recorded" });\n      }\n      this.recording = on;\n      this.recorded = 0;\n    }\n    sendTape() {\n      if (this.recorded) this.send({ type: "audio", samples: this.tape.slice(0, this.recorded) });\n      this.recorded = 0;\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.patch.next();\n        left[i] = volts / AUDIO_VOLTS;\n        if (this.recording) {\n          this.tape[this.recorded++] = left[i];\n          if (this.recorded === this.tape.length) this.sendTape();\n        }\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 30) {\n        this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes(), positions: this.patch.readPositions() });\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'));
       } catch {
         throw new Error("This view does not allow the audio engine. Open the Sonority artifact or app, or the file in a browser.");
       }
@@ -772,7 +826,7 @@
       const node = new AudioWorkletNode(context, "sonority", { numberOfInputs: 0, outputChannelCount: [2] });
       node.port.onmessage = (event) => receive2(event.data);
       node.onprocessorerror = () => receive2({ type: "error", message: "The worklet stopped with an error." });
-      const send = (command) => node.port.postMessage(command);
+      const send = (message) => node.port.postMessage(message);
       patch2.commands().forEach(send);
       node.connect(context.destination);
       return { context, send };
@@ -1064,6 +1118,7 @@
     return spec.log ? Math.log(v / spec.min) / Math.log(spec.max / spec.min) : (v - spec.min) / (spec.max - spec.min);
   }
   function formatValue(spec, value) {
+    if (spec.unit === "oct") return value > 0 ? `+${Math.round(value)}` : String(Math.round(value));
     if (spec.unit === "ms") return `${value.toFixed(value < 10 ? 1 : 0)} ms`;
     if (spec.unit === "BPM") return `${Math.round(value)} BPM`;
     if (spec.unit === "s") return value < 1 ? `${Math.round(value * 1e3)} ms` : `${value.toFixed(1)} s`;
@@ -1090,6 +1145,7 @@
   var out2 = (id, volume) => ({ id, type: "out", knobs: { volume } });
   var lfo2 = (rate, level) => ({ id: "lfo1", type: "lfo", knobs: { rate, level } });
   var noise2 = { id: "noise1", type: "noise" };
+  var keys2 = { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.02 } };
   var vcf2 = (cutoff, res, depth) => ({ id: "vcf1", type: "vcf", knobs: { cutoff, res, depth } });
   var mixer2 = (level1, level2, level3, level4) => ({
     id: "mixer1",
@@ -1344,6 +1400,34 @@
         ["mixer1.out", "reverb1.in"],
         ["reverb1.out", "out1.in"]
       ]
+    ),
+    sample2(
+      "keys",
+      "Play me",
+      [
+        keys2,
+        adsr2("adsr1", 0.01, 0.3, 0.6, 0.4),
+        vco2("vco1", 130.8),
+        // C3, so that the left key is a C
+        vcf2(700, 0.4, 0.4),
+        vca2("vca1", 0, 1),
+        delay2(0.3, 0.3, 0.2),
+        reverb2(0.6, 0.5, 0.2),
+        scope2(20),
+        out2("out1", 0.3)
+      ],
+      [
+        ["keys1.pitch", "vco1.pitch"],
+        ["keys1.gate", "adsr1.gate"],
+        ["vco1.saw", "vcf1.in"],
+        ["adsr1.env", "vcf1.cutoff"],
+        ["vcf1.low", "vca1.in"],
+        ["adsr1.env", "vca1.cv"],
+        ["vca1.out", "delay1.in"],
+        ["delay1.out", "reverb1.in"],
+        ["reverb1.out", "out1.in"],
+        ["reverb1.out", "scope1.in"]
+      ]
     )
   ];
 
@@ -1547,6 +1631,20 @@
         return [await host.sample(id) ? `Loaded ${id}` : "Not loaded"];
       }
     },
+    {
+      name: "record",
+      args: ["switch"],
+      required: 0,
+      usage: "record [on|off]",
+      help: "Record the sound as a WAV file",
+      async run([to], host) {
+        if (to !== void 0 && to !== "on" && to !== "off") throw new Error(`Recording is on or off`);
+        return [await host.record(to === void 0 ? void 0 : to === "on")];
+      }
+    },
+    { name: "midi", args: [], required: 0, usage: "midi", help: "Connect a MIDI keyboard", async run(_2, host) {
+      return [await host.midi()];
+    } },
     { name: "edit", args: [], required: 0, usage: "edit", help: "Open the patch editor", run(_2, host) {
       host.edit();
       return [];
@@ -1609,6 +1707,8 @@
         return DARK_MODES;
       case "sample":
         return samples.map((s) => s.id);
+      case "switch":
+        return ["on", "off"];
       case "command":
         return commands.map((c) => c.name);
       default:
@@ -1884,25 +1984,169 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     };
   }
 
-  // src/ui/files.ts
-  async function saveText(filename, data) {
-    const claude2 = window.claude;
-    if (typeof claude2?.use === "function") {
-      const downloads = await claude2.use("downloads");
-      if (downloads) {
-        try {
-          await downloads.save({ filename, data });
-          return `Saved ${filename}`;
-        } catch (error) {
-          if (error.code === "declined") return "Not saved";
-          throw new Error(`Saving failed: ${error.message}`);
-        }
+  // src/core/wav.ts
+  function encodeWav(chunks, sampleRate) {
+    const length2 = chunks.reduce((sum, c) => sum + c.length, 0);
+    const bytes = new Uint8Array(44 + 2 * length2);
+    const view = new DataView(bytes.buffer);
+    const text = (at2, value) => [...value].forEach((c, i) => view.setUint8(at2 + i, c.charCodeAt(0)));
+    text(0, "RIFF");
+    view.setUint32(4, 36 + 2 * length2, true);
+    text(8, "WAVEfmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, 2 * sampleRate, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    text(36, "data");
+    view.setUint32(40, 2 * length2, true);
+    let at = 44;
+    for (const chunk of chunks) {
+      for (const v of chunk) {
+        view.setInt16(at, Math.round(Math.max(-1, Math.min(1, v)) * 32767), true);
+        at += 2;
       }
     }
-    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    return bytes;
+  }
+  function crc32(data) {
+    const table = Array.from({ length: 256 }, (_2, n) => {
+      for (let k = 0; k < 8; k++) n = n & 1 ? 3988292384 ^ n >>> 1 : n >>> 1;
+      return n >>> 0;
+    });
+    let crc = 4294967295;
+    for (const byte of data) crc = table[(crc ^ byte) & 255] ^ crc >>> 8;
+    return (crc ^ 4294967295) >>> 0;
+  }
+  function zipOne(name, data) {
+    const filename = new TextEncoder().encode(name);
+    const crc = crc32(data);
+    const record2 = (size, fields) => {
+      const bytes = new Uint8Array(size + filename.length);
+      const view2 = new DataView(bytes.buffer);
+      for (const [at2, width, value] of fields) width === 2 ? view2.setUint16(at2, value, true) : view2.setUint32(at2, value, true);
+      bytes.set(filename, size);
+      return bytes;
+    };
+    const UTF8 = 2048;
+    const local = record2(30, [[0, 4, 67324752], [4, 2, 20], [6, 2, UTF8], [12, 2, 33], [14, 4, crc], [18, 4, data.length], [22, 4, data.length], [26, 2, filename.length]]);
+    const central = record2(46, [[0, 4, 33639248], [4, 2, 20], [6, 2, 20], [8, 2, UTF8], [14, 2, 33], [16, 4, crc], [20, 4, data.length], [24, 4, data.length], [28, 2, filename.length]]);
+    const end = new Uint8Array(22);
+    const view = new DataView(end.buffer);
+    view.setUint32(0, 101010256, true);
+    view.setUint16(8, 1, true);
+    view.setUint16(10, 1, true);
+    view.setUint32(12, central.length, true);
+    view.setUint32(16, local.length + data.length, true);
+    const zip = new Uint8Array(local.length + data.length + central.length + end.length);
+    let at = 0;
+    for (const part of [local, data, central, end]) {
+      zip.set(part, at);
+      at += part.length;
+    }
+    return zip;
+  }
+
+  // src/ui/files.ts
+  async function downloads() {
+    const claude2 = window.claude;
+    return typeof claude2?.use === "function" ? await claude2.use("downloads") : null;
+  }
+  async function offer(target, filename, data, type) {
+    if (target) {
+      try {
+        await target.save({ filename, data });
+        return `Saved ${filename}`;
+      } catch (error) {
+        if (error.code === "declined") return "Not saved";
+        throw new Error(`Saving failed: ${error.message}`);
+      }
+    }
+    const url = URL.createObjectURL(new Blob([data], { type }));
     Object.assign(document.createElement("a"), { href: url, download: filename }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1e4);
     return `Saved ${filename}`;
+  }
+  async function saveText(filename, data) {
+    return offer(await downloads(), filename, data, "application/json");
+  }
+  async function saveRecording(name, wav) {
+    const target = await downloads();
+    return target ? offer(target, `${name}.zip`, zipOne(`${name}.wav`, wav), "application/zip") : offer(null, `${name}.wav`, wav, "audio/wav");
+  }
+
+  // src/core/player.ts
+  var KEY_NOTES = new Map(
+    ["KeyA", "KeyW", "KeyS", "KeyE", "KeyD", "KeyF", "KeyT", "KeyG", "KeyY", "KeyH", "KeyU", "KeyJ", "KeyK", "KeyO", "KeyL", "KeyP", "Semicolon"].map((code, semitones) => [code, semitones])
+  );
+  var OCTAVE_KEYS = /* @__PURE__ */ new Map([["KeyZ", -1], ["KeyX", 1]]);
+  var MIDI_LEFT = 48;
+  function midiNote(data) {
+    const kind = data[0] & 240;
+    if (kind !== 144 && kind !== 128) return null;
+    return { note: data[1] - MIDI_LEFT, on: kind === 144 && data[2] > 0 };
+  }
+  function createPlayer(send) {
+    const sources = /* @__PURE__ */ new Map();
+    const held = (note) => [...sources.values()].includes(note);
+    function release(source) {
+      const note = sources.get(source);
+      if (note === void 0) return;
+      sources.delete(source);
+      if (!held(note)) send(note, false);
+    }
+    return {
+      press(source, note) {
+        release(source);
+        sources.set(source, note);
+        send(note, true);
+      },
+      release,
+      /** All sources whose name starts with "prefix", without one: everything. */
+      releaseAll(prefix = "") {
+        for (const source of [...sources.keys()]) if (source.startsWith(prefix)) release(source);
+      },
+      held,
+      notes: () => [...new Set(sources.values())]
+    };
+  }
+
+  // src/ui/piano.ts
+  var WHITE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
+  var WIDTH = 24;
+  var NAMES = ["C", "C\u266F", "D", "D\u266F", "E", "F", "F\u266F", "G", "G\u266F", "A", "A\u266F", "B"];
+  function piano(player2, label) {
+    const node = document.createElement("div");
+    node.className = "piano";
+    node.style.width = `${WHITE.length * WIDTH}px`;
+    for (const [code, note] of KEY_NOTES) {
+      const key = document.createElement("button");
+      key.type = "button";
+      key.tabIndex = -1;
+      const white = WHITE.indexOf(note);
+      key.className = white < 0 ? "black" : "white";
+      key.style.left = `${white < 0 ? (WHITE.indexOf(note - 1) + 1) * WIDTH - 8 : white * WIDTH}px`;
+      key.dataset.note = String(note);
+      key.dataset.code = code;
+      key.textContent = label(code);
+      key.setAttribute("aria-label", NAMES[note % 12]);
+      const source = (e) => `pointer:${e.pointerId}`;
+      key.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        key.releasePointerCapture(e.pointerId);
+        player2.press(source(e), note);
+      });
+      key.addEventListener("pointerenter", (e) => {
+        if (e.buttons & 1) player2.press(source(e), note);
+      });
+      key.addEventListener("pointerleave", (e) => player2.release(source(e)));
+      key.addEventListener("pointerup", (e) => player2.release(source(e)));
+      key.addEventListener("pointercancel", (e) => player2.release(source(e)));
+      node.append(key);
+    }
+    return node;
   }
 
   // src/ui/knob.ts
@@ -2307,6 +2551,10 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
         followers.set(id, grid.show);
         panel.append(grid.node);
       }
+      if (type.type === "keys") {
+        panel.append(piano({ press, release: player.release }, keyLabel));
+        panel.append(element("p", "hint", `${keyLabel("KeyZ")} / ${keyLabel("KeyX")}: octave down / up`));
+      }
       const knobs = element("div", "knobs");
       type.params.forEach((spec, i) => {
         if (!spec.hidden) knobs.append(knob(spec, values[i], (value) => run({ op: "set", target: `${id}.${spec.name}`, value })));
@@ -2325,6 +2573,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     }
     rack.prepend(...panels);
     layout.place();
+    showKeys();
   }
   function rebuildRack() {
     rack.querySelectorAll(".panel").forEach((panel) => panel.remove());
@@ -2347,6 +2596,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   function receive(message) {
     if (message.type === "error") return void status(message.message);
+    if (message.type === "audio") return void tape?.push(message.samples);
+    if (message.type === "recorded") return void taped?.();
     levels = message.levels;
     for (const [id, frame] of Object.entries(message.scopes)) {
       const screen = screens.get(id);
@@ -2378,6 +2629,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     busy = true;
     try {
       if (!on && !engine) return;
+      if (!on && tape) await stopRecording();
       engine ??= await createEngine(patch, receive);
       await engine.context.resume();
       playing = on;
@@ -2396,6 +2648,134 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   button.addEventListener("click", () => void play(!playing).catch(() => {
   }));
+  var keyboards = () => patch.modules().filter((m) => m.type.type === "keys");
+  function showKeys() {
+    rack.querySelectorAll(".piano button").forEach((key) => key.classList.toggle("down", player.held(Number(key.dataset.note))));
+  }
+  function sendNote(note, on) {
+    for (const { id } of keyboards()) run({ op: "note", id, note, on });
+  }
+  var player = createPlayer((note, on) => {
+    sendNote(note, on);
+    showKeys();
+  });
+  function press(source, note) {
+    player.press(source, note);
+    if (!playing && keyboards().length) void play(true).then(() => player.notes().forEach((n) => sendNote(n, true)), () => {
+    });
+  }
+  var german = navigator.language.startsWith("de");
+  var labels = new Map(german ? [["KeyY", "Z"], ["KeyZ", "Y"], ["Semicolon", "\xD6"]] : [["Semicolon", ";"]]);
+  var keyLabel = (code) => labels.get(code) ?? code.replace("Key", "");
+  navigator.keyboard?.getLayoutMap?.().then((map) => {
+    for (const code of [...KEY_NOTES.keys(), ...OCTAVE_KEYS.keys()]) {
+      const key = map.get(code);
+      if (key) labels.set(code, key.toUpperCase());
+    }
+    rebuildRack();
+  }).catch(() => {
+  });
+  var typing = (target) => target instanceof Element && target.matches("textarea, select, input[type=text], input:not([type])");
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || question.open || !keyboards().length) return;
+    const note = KEY_NOTES.get(e.code);
+    const shift = OCTAVE_KEYS.get(e.code);
+    if (note === void 0 && shift === void 0) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (note !== void 0) return press(`key:${e.code}`, note);
+    for (const { id, values } of keyboards()) run({ op: "set", target: `${id}.octave`, value: values[0] + shift });
+    rebuildRack();
+  });
+  addEventListener("keyup", (e) => player.release(`key:${e.code}`));
+  addEventListener("blur", () => player.releaseAll());
+  async function connectMidi() {
+    const request = navigator.requestMIDIAccess;
+    const tell = (text) => (status(text), text);
+    if (!request) return tell("This browser has no MIDI. Open dist/Sonority.html in Chrome.");
+    let access;
+    try {
+      access = await request.call(navigator);
+    } catch {
+      return tell("MIDI is not allowed here. Open dist/Sonority.html in Chrome.");
+    }
+    const listen = () => {
+      const names = [];
+      access.inputs.forEach((input) => {
+        if (input.state === "disconnected") return;
+        names.push(input.name ?? "keyboard");
+        input.onmidimessage = ({ data }) => {
+          const message = midiNote(data);
+          if (!message) return;
+          if (message.on) press(`midi:${message.note}`, message.note);
+          else player.release(`midi:${message.note}`);
+        };
+      });
+      const hint = keyboards().length ? "" : ". Add a Keyboard module to hear it";
+      return tell(names.length ? `MIDI: ${names.join(", ")}${hint}` : "MIDI: no keyboard found yet");
+    };
+    access.onstatechange = () => {
+      player.releaseAll("midi:");
+      listen();
+    };
+    return listen();
+  }
+  byId2("midi").addEventListener("click", () => void connectMidi());
+  var MINUTES = 10;
+  var recordButton = byId2("record");
+  var keepButton = byId2("keep");
+  var tape = null;
+  var taped = null;
+  var limit = 0;
+  var take = null;
+  var fileName = () => patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch";
+  function showRecording(on) {
+    recordButton.textContent = on ? "Stop recording" : "Record";
+    recordButton.setAttribute("aria-pressed", String(on));
+  }
+  async function startRecording() {
+    if (tape) return "Recording";
+    if (!playing) await play(true);
+    if (!engine || !playing) return "Not recording";
+    tape = [];
+    engine.send({ op: "record", on: true });
+    limit = window.setTimeout(() => void stopRecording(), MINUTES * 6e4);
+    showRecording(true);
+    status(`Recording (at most ${MINUTES} minutes)`);
+    return "Recording";
+  }
+  async function saveTake() {
+    if (!take) return "Nothing recorded";
+    let result;
+    try {
+      result = await saveRecording(take.name, take.wav);
+    } catch (error) {
+      result = error.message;
+    }
+    keepButton.hidden = result.startsWith("Saved");
+    status(result);
+    return result;
+  }
+  async function stopRecording() {
+    if (!tape || taped || !engine) return "Not recording";
+    clearTimeout(limit);
+    await new Promise((done) => {
+      taped = done;
+      engine.send({ op: "record", on: false });
+    });
+    const pieces = tape;
+    tape = taped = null;
+    showRecording(false);
+    if (!pieces.length) return "Nothing recorded";
+    take = { name: fileName(), wav: encodeWav(pieces, engine.context.sampleRate) };
+    void saveTake();
+    return "Recording finished";
+  }
+  function record(on = !tape) {
+    return on ? startRecording() : stopRecording();
+  }
+  recordButton.addEventListener("click", () => void record().catch((error) => status(String(error.message))));
+  keepButton.addEventListener("click", () => void saveTake());
   var patchName = samples[0].file.name;
   toCommands(samples[0].file).forEach(run);
   buildRack();
@@ -2459,6 +2839,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   if (layout.setEven(spacing.value === "even")) layout.arrange();
   spacing.addEventListener("change", () => {
+    spacing.blur();
     layout.setEven(spacing.value === "even");
     layout.arrange();
     try {
@@ -2476,6 +2857,8 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
     remove: removeModule,
     play,
     dark: (mode) => setDark(mode),
+    record,
+    midi: connectMidi,
     save,
     load: () => picker.click(),
     sample: loadSample,
@@ -2571,7 +2954,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   }
   async function save(name) {
     if (name) patchName = name;
-    const filename = `${patchName.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "patch"}.json`;
+    const filename = `${fileName()}.json`;
     const text = stringify(current());
     const result = await saveText(filename, text);
     if (result.startsWith("Saved")) saved = text;
@@ -2595,6 +2978,7 @@ ${items.map((i) => `    ${line(i)}`).join(",\n")}
   choose.addEventListener("change", () => {
     if (choose.value) void loadSample(choose.value);
     choose.value = "";
+    choose.blur();
   });
   var editor = patchEditor({
     source: () => stringify(current()),

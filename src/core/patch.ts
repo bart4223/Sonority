@@ -10,7 +10,8 @@ export type Command =
   | { op: "patch"; from: string; to: string }
   | { op: "unpatch"; to: string }
   | { op: "set"; target: string; value: number }
-  | { op: "step"; id: string; step: number; value: number };
+  | { op: "step"; id: string; step: number; value: number }
+  | { op: "note"; id: string; note: number; on: boolean };
 
 type Node = {
   id: string;
@@ -49,6 +50,7 @@ export class Patch {
       case "unpatch": this.disconnect(command.to); break;
       case "set": this.set(command.target, command.value); break;
       case "step": this.setStep(command.id, command.step, command.value); break;
+      case "note": this.node(command.id).process.note?.(command.note, command.on); break;
     }
   }
 
@@ -98,7 +100,7 @@ export class Patch {
   private set(target: string, value: number): void {
     const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");
     const spec = node.type.params[index];
-    node.targets[index] = clamp(value, spec.min, spec.max);
+    node.targets[index] = clamp(spec.integer ? Math.round(value) : value, spec.min, spec.max);
     if (!spec.smooth) node.params[index] = node.targets[index];
   }
 

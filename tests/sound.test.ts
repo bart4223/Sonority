@@ -99,6 +99,7 @@ test("every sample is audible over two bars and does not run into the limit", ()
     const patch = new Patch(RATE);
     toCommands(file).forEach((c) => patch.apply(c));
     for (const m of patch.modules()) if (m.type.type === "out") patch.apply({ op: "set", target: `${m.id}.on`, value: 1 });
+    for (const m of patch.modules()) if (m.type.type === "keys") patch.apply({ op: "note", id: m.id, note: 0, on: true });
     const out = new Float64Array(4 * RATE);
     for (let i = 0; i < out.length; i++) out[i] = patch.next();
     const clipped = out.filter((v) => Math.abs(v) >= 4.999).length / out.length;

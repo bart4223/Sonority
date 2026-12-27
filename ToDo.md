@@ -58,10 +58,10 @@ Question: can it play a sequence on its own?
 - [x] Delay and reverb
 - [x] Samples: acid line, wind, drum beat, echo melody, little band
 
-## Phase 8 – Play it
-- [ ] Keyboard module, played with mouse and computer keyboard
-- [ ] MIDI input (check first whether the artifact and the Mac app allow it)
-- [ ] Recording to WAV
+## Phase 8 – Play it  (delivered, waiting for test)
+- [x] Keyboard module, played with mouse and computer keyboard
+- [x] MIDI input (dist/Sonority.html in Chrome; probably blocked in the artifact)
+- [x] Recording to WAV (in the artifact inside a ZIP)
 
 ## Phase 9 – Quantizer and curve
 - [ ] Quantizer: snaps a voltage to the notes of a scale

@@ -13,6 +13,7 @@ export function toPosition(spec: ParamSpec, value: number): number {
 
 /** A value as the knob shows it. */
 export function formatValue(spec: ParamSpec, value: number): string {
+  if (spec.unit === "oct") return value > 0 ? `+${Math.round(value)}` : String(Math.round(value));
   if (spec.unit === "ms") return `${value.toFixed(value < 10 ? 1 : 0)} ms`;
   if (spec.unit === "BPM") return `${Math.round(value)} BPM`;
   if (spec.unit === "s") return value < 1 ? `${Math.round(value * 1000)} ms` : `${value.toFixed(1)} s`;

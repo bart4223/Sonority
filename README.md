@@ -53,6 +53,7 @@ npm run build   # dist/Sonority.html
 |---|---|---|---|
 | Clock | | gate | tempo |
 | Sequencer | clock | pitch, gate | 16 steps |
+| Keyboard | | pitch, gate | octave, glide |
 | ADSR | gate | env | attack, decay, sustain, release |
 | LFO | | sine, tri, saw, square | rate, level |
 | VCO | pitch | sine, saw, square | freq |
@@ -66,6 +67,25 @@ npm run build   # dist/Sonority.html
 | Out | in | | volume |
 
 `depth` of the VCF sets how far a voltage at `cutoff` moves the filter: at 100 % one volt is one octave.
+
+## Playing
+Load the sample **Play me**, or add a **Keyboard** and patch `pitch` to a VCO and `gate` to an ADSR.
+With the VCO at 131 Hz the left key is a C.
+
+- **Mouse or finger:** click or slide over the keys
+- **Computer keyboard:** the row `A S D F G H J K L ;` plays the white keys, the row above the black ones.
+  The keys are used by their position, the labels on the panel follow your keyboard layout.
+  `Z` / `X` (on a German keyboard `Y` / `X`) change the octave.
+- **MIDI:** connect a keyboard and press **MIDI**. C3 is the left key. It needs a browser with Web MIDI
+  (Chrome) and `dist/Sonority.html`. The artifact offers no MIDI permission, so expect it to be blocked there.
+- One note at a time: the key pressed last wins. `glide` slides from note to note.
+
+A key starts the sound if it is stopped.
+
+## Recording
+**Record** writes down what you hear, up to 10 minutes; press it again (or **Stop**) to save it as a
+16 bit mono WAV file. In the artifact the file comes inside a ZIP. If you decline the download,
+**Save recording** offers it again. Console: `record [on|off]`, `midi`.
 
 ## Sequencer
 `clock1.gate → seq1.clock`, `seq1.pitch → vco1.pitch`, `seq1.gate → adsr1.gate`, `adsr1.env → vca1.cv`.
@@ -110,7 +130,8 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 
 ## Patches
 - **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
-  Acid line, Wind, Drum beat, Echo melody, Little band
+  Acid line, Wind, Drum beat, Echo melody, Little band,
+  Play me
 - **Save** and **Load** write and read a patch as a JSON file
 - **Editor** shows the rack as JSON, checks it while you type and applies it
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)

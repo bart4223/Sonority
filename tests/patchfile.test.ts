@@ -19,6 +19,7 @@ test("every sample passes the check, survives a round trip and sounds", () => {
     const sorted = (f: PatchFile) => ({ ...f, cables: [...f.cables].sort() });
     assert.deepEqual(sorted(toFile(patch, file.name)), sorted(file), id);
     for (const m of patch.modules()) if (m.type.type === "out") patch.apply({ op: "set", target: `${m.id}.on`, value: 1 });
+    for (const m of patch.modules()) if (m.type.type === "keys") patch.apply({ op: "note", id: m.id, note: 0, on: true });
     let peak = 0;
     for (let i = 0; i < 96000; i++) peak = Math.max(peak, Math.abs(patch.next()));
     assert.ok(peak > 0.3 && peak <= 5, `${id}: ${peak}`);

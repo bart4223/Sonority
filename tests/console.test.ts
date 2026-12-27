@@ -20,6 +20,8 @@ function rig() {
       return id !== "siren";
     },
     edit: () => void log.push("edit"),
+    record: (on) => `record ${on}`,
+    midi: () => "no keyboard",
     dark: (mode) => {
       log.push(`dark ${mode}`);
       return mode ?? "on";
