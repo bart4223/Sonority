@@ -31,6 +31,8 @@ export function knob(spec: ParamSpec, value: number, change: (value: number) => 
     change(v);
   };
   show(value);
+  // a knob with fixed positions moves one of them per step
+  const notch = spec.integer ? 1 / (spec.max - spec.min) : 0;
 
   let lastY = 0;
   dial.addEventListener("pointerdown", (e) => {
@@ -46,13 +48,13 @@ export function knob(spec: ParamSpec, value: number, change: (value: number) => 
   });
   dial.addEventListener("wheel", (e) => {
     e.preventDefault();
-    move(position - Math.sign(e.deltaY) * (e.shiftKey ? 0.004 : 0.02));
+    move(position - Math.sign(e.deltaY) * (notch || (e.shiftKey ? 0.004 : 0.02)));
   }, { passive: false });
   dial.addEventListener("keydown", (e) => {
     const step = { ArrowUp: 0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowLeft: -0.01, PageUp: 0.1, PageDown: -0.1 }[e.key];
     if (step === undefined) return;
     e.preventDefault();
-    move(position + step);
+    move(position + (notch ? Math.sign(step) * notch : step));
   });
   dial.addEventListener("dblclick", () => move(toPosition(spec, spec.value)));
   return root;

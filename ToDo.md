@@ -64,9 +64,9 @@ Question: can it play a sequence on its own?
 - [x] Recording to WAV (in the artifact inside a ZIP)
 - [x] Keyboard samples: solo lead, key bass, soft pad
 
-## Phase 9 – Quantizer and curve
-- [ ] Quantizer: snaps a voltage to the notes of a scale
-- [ ] Curve from Curves, usable as waveform or envelope
+## Phase 9 – Quantizer and curve (delivered, waiting for test)
+- [x] Quantizer: snaps a voltage to the notes of a scale
+- [x] Curve from Curves, usable as waveform or envelope
 
 ## Phase 10 – Polyphony
 - [ ] Play chords: several voices from the keyboard and MIDI, one patch for all of them

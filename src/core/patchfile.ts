@@ -3,6 +3,7 @@ import type { Command, Patch } from "./patch.ts";
 import { moduleTypes } from "./modules/index.ts";
 import { SCALE, STEPS, REST } from "./modules/sequencer.ts";
 import { meant } from "./text.ts";
+import { compileCurve } from "./curve.ts";
 import type { Position } from "./layout.ts";
 
 export type FileModule = {
@@ -11,6 +12,8 @@ export type FileModule = {
   knobs?: Record<string, number>;
   /** Notes 1 to 11, null is a rest. */
   steps?: (number | null)[];
+  /** The formula of a curve. */
+  formula?: string;
   /** Position in the rack, only kept when the user has moved modules. */
   at?: [number, number];
 };
@@ -20,11 +23,12 @@ export function toFile(patch: Patch, name: string, positions?: ReadonlyMap<strin
   return {
     sonority: 1,
     name,
-    modules: patch.modules().map(({ id, type, values, data }) => {
+    modules: patch.modules().map(({ id, type, values, data, text }) => {
       const module: FileModule = { id, type: type.type };
       const knobs = type.params.flatMap((p, i) => (p.hidden ? [] : [[p.name, Number(values[i].toPrecision(4))] as const]));
       if (knobs.length) module.knobs = Object.fromEntries(knobs);
       if (type.data) module.steps = data.map((row) => (row === REST ? null : row + 1));
+      if (text !== undefined) module.formula = text;
       const at = positions?.get(id);
       if (at) module.at = [at.x, at.y];
       return module;
@@ -78,8 +82,8 @@ export function checkPatch(text: string): Check {
       errors.push(`${where} must be an object`);
       continue;
     }
-    const { id, type: typeName, knobs, steps, at } = raw;
-    unknown(raw, ["id", "type", "knobs", "steps", "at"], `${where}: `);
+    const { id, type: typeName, knobs, steps, formula, at } = raw;
+    unknown(raw, ["id", "type", "knobs", "steps", "formula", "at"], `${where}: `);
     const type = typeof typeName === "string" ? moduleTypes.get(typeName) : undefined;
     if (!type) errors.push(`${where}: unknown type "${typeName}"${meant(String(typeName), [...moduleTypes.keys()])}`);
     if (typeof id !== "string" || !/^[a-z][a-z0-9]*$/.test(id)) errors.push(`${where}: "id" needs small letters and digits, e.g. "vco1"`);
@@ -100,6 +104,18 @@ export function checkPatch(text: string): Check {
       else if (!Array.isArray(steps) || steps.length !== STEPS || !steps.every(isNote)) {
         errors.push(`${id}: "steps" are ${STEPS} entries, each 1 to ${SCALE.length} or null`);
       } else module.steps = steps as (number | null)[];
+    }
+    if (formula !== undefined) {
+      if (type.text === undefined) errors.push(`${id}: a ${type.type} has no "formula"`);
+      else if (typeof formula !== "string") errors.push(`${id}: "formula" is a text like "sin(x)"`);
+      else {
+        try {
+          compileCurve(formula);
+          module.formula = formula;
+        } catch (error) {
+          errors.push(`${id}: ${(error as Error).message}`);
+        }
+      }
     }
     if (at !== undefined) {
       if (Array.isArray(at) && at.length === 2 && at.every((n) => typeof n === "number" && n >= 0)) module.at = at as [number, number];
@@ -132,6 +148,7 @@ export function toCommands(file: PatchFile): Command[] {
   return [
     ...file.modules.map(({ id, type }): Command => ({ op: "add", type, id })),
     ...file.cables.map(([from, to]): Command => ({ op: "patch", from, to })),
+    ...file.modules.flatMap(({ id, formula }): Command[] => (formula === undefined ? [] : [{ op: "formula", id, text: formula }])),
     ...file.modules.flatMap(({ id, steps = [] }) =>
       steps.map((note, step): Command => ({ op: "step", id, step, value: note === null ? REST : note - 1 })),
     ),
@@ -145,7 +162,7 @@ export function toCommands(file: PatchFile): Command[] {
 export function formatHelp(): string[] {
   return [
     `"sonority": 1, "name", "modules", "cables"`,
-    `module: id, type, knobs, steps (seq), at [x, y]`,
+    `module: id, type, knobs, steps (seq), formula (curve), at [x, y]`,
     `steps: ${STEPS} entries, 1-${SCALE.length} or null`,
     `cable: ["vco1.saw", "out1.in"]`,
     "",

@@ -49,6 +49,16 @@
   body.modern .piano button { border-radius:0 0 5px 5px; }
   .piano button.down, body.modern .piano button.down { background:var(--accent); color:#fff; }
   .hint { align-self:center; margin:0 0 8px; color:var(--muted); font-size:11px; }
+  .panel.curve { width:392px; }
+  .panel.curve canvas { aspect-ratio:660/170; margin-bottom:6px; }
+  .panel.curve .knobs { gap:8px; }
+  .formula { display:flex; gap:6px; align-items:center; margin-bottom:8px; color:var(--muted); }
+  .formula input { flex:1; min-width:0; padding:3px 6px; font:12px ui-monospace, Menlo, monospace; background:var(--screen); color:var(--ink); border:1px solid var(--line); border-radius:4px; }
+  .formula input[aria-invalid] { border-color:var(--cable0); }
+  .formula select { width:96px; }
+  .ports { display:flex; justify-content:center; align-items:flex-end; gap:20px; margin-top:auto; }
+  .ports .jacks { margin-top:0; }
+  .ports .jacks.out { padding:0 0 0 20px; border-top:0; border-left:1px solid var(--line); }
   .knobs { display:flex; justify-content:center; gap:14px; margin-bottom:10px; }
   .knob { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:52px; }
   .knob span { color:var(--muted); }
@@ -121,7 +131,9 @@
     <button type="button" data-add="keys">Keyboard</button>
     <button type="button" data-add="adsr">ADSR</button>
     <button type="button" data-add="lfo">LFO</button>
+    <button type="button" data-add="quant">Quantizer</button>
     <button type="button" data-add="vco">VCO</button>
+    <button type="button" data-add="curve">Curve</button>
     <button type="button" data-add="noise">Noise</button>
     <button type="button" data-add="vcf">VCF</button>
     <button type="button" data-add="vca">VCA</button>

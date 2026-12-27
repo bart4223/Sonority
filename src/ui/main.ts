@@ -7,6 +7,8 @@ import { consoleView } from "./console.ts";
 import { patchEditor } from "./editor.ts";
 import { saveRecording, saveText } from "./files.ts";
 import { piano } from "./piano.ts";
+import { curveView } from "./curveview.ts";
+import { FACTORS } from "../core/curve.ts";
 import { createPlayer, KEY_NOTES, midiNote, OCTAVE_KEYS } from "../core/player.ts";
 import { encodeWav } from "../core/wav.ts";
 import { checkPatch, stringify, toCommands, toFile, type PatchFile } from "../core/patchfile.ts";
@@ -66,9 +68,12 @@ function jacks(id: string, names: string[], kind: "in" | "out"): HTMLElement {
   return row;
 }
 
+/** Redraws the curves, their colours come from the page. */
+let curves: (() => void)[] = [];
+
 function buildRack(): void {
   const panels: HTMLElement[] = [];
-  for (const { id, type, values, data } of patch.modules()) {
+  for (const { id, type, values, data, text } of patch.modules()) {
     const panel = element("section", `panel ${type.type}`);
     panel.dataset.module = id;
     const title = element("h2", "", id);
@@ -101,9 +106,26 @@ function buildRack(): void {
       panel.append(piano({ press, release: player.release }, keyLabel));
       panel.append(element("p", "hint", `${keyLabel("KeyZ")} / ${keyLabel("KeyX")}: octave down / up`));
     }
+    let redraw = () => {};
+    if (type.type === "curve") {
+      const factors = () => patch.modules().find((m) => m.id === id)!.values.slice(-FACTORS.length);
+      const view = curveView(text!, factors, (pick) => {
+        run({ op: "formula", id, text: pick.formula });
+        if (!pick.factors) return;
+        pick.factors.forEach((value, i) => run({ op: "set", target: `${id}.${FACTORS[i]}`, value }));
+        rebuildRack(); // the knobs and the field show the new curve
+      }, status);
+      redraw = view.draw;
+      curves.push(view.draw);
+      panel.append(view.node);
+    }
     const knobs = element("div", "knobs");
     type.params.forEach((spec, i) => {
-      if (!spec.hidden) knobs.append(knob(spec, values[i], (value) => run({ op: "set", target: `${id}.${spec.name}`, value })));
+      if (spec.hidden) return;
+      knobs.append(knob(spec, values[i], (value) => {
+        run({ op: "set", target: `${id}.${spec.name}`, value });
+        redraw();
+      }));
     });
     panel.append(knobs);
     if (type.type === "out") {
@@ -115,11 +137,18 @@ function buildRack(): void {
     }
     panel.append(jacks(id, type.inputs, "in"));
     if (type.outputs.length && type.type !== "out") panel.append(jacks(id, type.outputs, "out"));
+    // the curve needs its height for the curve: inputs and outputs share one row
+    if (type.type === "curve") {
+      const ports = element("div", "ports");
+      ports.append(...panel.querySelectorAll(":scope > .jacks"));
+      panel.append(ports);
+    }
     panels.push(panel);
   }
   rack.prepend(...panels); // before the cables, so that they stay on top
   layout.place();
   showKeys();
+  curves.forEach((draw) => draw());
 }
 
 function rebuildRack(): void {
@@ -127,6 +156,7 @@ function rebuildRack(): void {
   screens.clear();
   meters.clear();
   followers.clear();
+  curves = [];
   buildRack();
 }
 
@@ -476,6 +506,7 @@ try {
 function shade(): void {
   dark.checked = darkMode === "on" || (darkMode === "auto" && system.matches);
   document.documentElement.classList.toggle("dark", dark.checked);
+  curves.forEach((draw) => draw());
 }
 function setDark(mode: DarkMode = dark.checked ? "off" : "on"): string {
   darkMode = mode;

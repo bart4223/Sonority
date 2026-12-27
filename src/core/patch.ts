@@ -11,7 +11,8 @@ export type Command =
   | { op: "unpatch"; to: string }
   | { op: "set"; target: string; value: number }
   | { op: "step"; id: string; step: number; value: number }
-  | { op: "note"; id: string; note: number; on: boolean };
+  | { op: "note"; id: string; note: number; on: boolean }
+  | { op: "formula"; id: string; text: string };
 
 type Node = {
   id: string;
@@ -22,6 +23,7 @@ type Node = {
   params: Float64Array;
   targets: Float64Array;
   data: Int8Array;
+  text: string | undefined;
   /** Per input: where the cable comes from. */
   cables: ({ node: Node; output: number } | null)[];
   /** Highest absolute value per output since the last readLevels(). */
@@ -50,6 +52,7 @@ export class Patch {
       case "unpatch": this.disconnect(command.to); break;
       case "set": this.set(command.target, command.value); break;
       case "step": this.setStep(command.id, command.step, command.value); break;
+      case "formula": this.setText(command.id, command.text); break;
       case "note": this.node(command.id).process.note?.(command.note, command.on); break;
     }
   }
@@ -68,6 +71,7 @@ export class Patch {
       params,
       targets: params.slice(),
       data: Int8Array.from(type.data?.values ?? []),
+      text: type.text,
       cables: type.inputs.map(() => null),
       peaks: new Float64Array(type.outputs.length),
     });
@@ -109,6 +113,13 @@ export class Patch {
     const spec = node.type.data;
     if (!spec || !Number.isInteger(step) || step < 0 || step >= node.data.length) throw new Error(`No step ${step} in "${id}"`);
     node.data[step] = Math.round(clamp(value, spec.min, spec.max));
+  }
+
+  private setText(id: string, text: string): void {
+    const node = this.node(id);
+    if (!node.process.load) throw new Error(`"${id}" has no formula`);
+    node.process.load(text); // throws before anything is kept
+    node.text = text;
   }
 
   private node(id: string): Node {
@@ -200,8 +211,8 @@ export class Patch {
     return positions;
   }
 
-  modules(): { id: string; type: ModuleType; values: number[]; data: number[] }[] {
-    return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data] }));
+  modules(): { id: string; type: ModuleType; values: number[]; data: number[]; text?: string }[] {
+    return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets], data: [...n.data], text: n.text }));
   }
 
   /** All cables as [from, to], for display and later for files. */
@@ -221,6 +232,7 @@ export class Patch {
     return [
       ...nodes.map((n): Command => ({ op: "add", type: n.type.type, id: n.id })),
       ...this.cables().map(([from, to]): Command => ({ op: "patch", from, to })),
+      ...nodes.flatMap((n): Command[] => (n.text === undefined ? [] : [{ op: "formula", id: n.id, text: n.text }])),
       ...nodes.flatMap((n) => [...n.data].map((value, step): Command => ({ op: "step", id: n.id, step, value }))),
       ...nodes.flatMap((n) => n.type.params.map((p, i): Command => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] }))),
     ];

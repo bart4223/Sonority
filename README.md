@@ -56,7 +56,9 @@ npm run build   # dist/Sonority.html
 | Keyboard | | pitch, gate | octave, glide |
 | ADSR | gate | env | attack, decay, sustain, release |
 | LFO | | sine, tri, saw, square | rate, level |
+| Quantizer | in | out, change | scale, root |
 | VCO | pitch | sine, saw, square | freq |
+| Curve | pitch, gate | wave, env | freq, length, a to d |
 | Noise | | white, pink | |
 | VCF | in, cutoff | low, band, high | cutoff, res, depth |
 | VCA | in, cv | out | gain, depth |
@@ -67,6 +69,25 @@ npm run build   # dist/Sonority.html
 | Out | in | | volume |
 
 `depth` of the VCF sets how far a voltage at `cutoff` moves the filter: at 100 % one volt is one octave.
+
+## Quantizer
+Snaps the voltage at `in` to the nearest note of a scale: `chromatic`, `major`, `minor`, `penta`,
+`minorpenta` or `blues`, starting at `root`. `change` sends a short gate for every new note, for an envelope.
+`lfo1.tri → quant1.in`, `quant1.out → vco1.pitch`, `quant1.change → adsr1.gate`.
+Console: `set quant1.scale minor`, `set quant1.root d#`.
+
+## Curve
+A function `y = f(x)` as sound, written as in [Curves2](https://github.com/bart4223/Curves2).
+x runs from 0 to 2π.
+
+- **wave** repeats the curve at `freq` (1 V/octave at `pitch`), centred and scaled to ±5 V
+- **env** runs through it once in `length` when the gate opens, scaled from 0 V (lowest point) to 5 V (highest),
+  and stays at the end while the gate is open
+- Type a formula into the field or pick one from **Curves…**; `a` to `d` are the factor knobs
+- Console: `formula curve1 sin(x) + sin(3x)/a`
+- Patch files keep it as `"formula"`
+
+The waveform has no band limit: jumps and high terms cause aliasing at high notes.
 
 ## Playing
 Load the sample **Play me**, or add a **Keyboard** and patch `pitch` to a VCO and `gate` to an ADSR.
@@ -131,7 +152,8 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 ## Patches
 - **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
   Acid line, Wind, Drum beat, Echo melody, Little band,
-  Play me, Solo lead, Key bass, Soft pad (the last four are played on the keyboard)
+  Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes
+  (all but the last of these six are played on the keyboard)
 - **Save** and **Load** write and read a patch as a JSON file
 - **Editor** shows the rack as JSON, checks it while you type and applies it
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)
@@ -149,6 +171,8 @@ One table in `src/core/console.ts` is the source for running, help, completion a
 | Term | Meaning |
 |---|---|
 | VCO | Voltage Controlled Oscillator: the sound source. A voltage at `pitch` changes its frequency. |
+| Quantizer | Pulls a voltage to the notes of a scale, so that any signal plays in key. |
+| Curve | A function from Curves, used as waveform or envelope. |
 | VCA | Voltage Controlled Amplifier: makes a signal louder or quieter, controlled by a voltage at `cv`. |
 | Scope | Oscilloscope module: draws the signal at `in`. `time` sets how much time one screen shows. |
 | Out | Output module: the way to the speakers. Takes a signal at `in`, sets the volume and limits it to ±5 V. |
