@@ -58,7 +58,12 @@ async function loadWorklet(target: AudioContext): Promise<void> {
     await target.audioWorklet.addModule(url);
   } catch {
     // opened as a local file, Chromium refuses blob URLs (origin "null") but accepts a data URL
-    await target.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(WORKLET_SOURCE));
+    try {
+      await target.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(WORKLET_SOURCE));
+    } catch {
+      // the browser's message would repeat the whole data URL
+      throw new Error("This view does not allow the audio engine. Open the Sonority artifact or app, or the file in a browser.");
+    }
   } finally {
     URL.revokeObjectURL(url);
   }

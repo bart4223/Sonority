@@ -63,3 +63,16 @@ patch vco1.saw out1.in
 set vco1.freq 220
 ```
 The same commands describe what the buttons and cables do.
+
+## Glossary
+| Term | Meaning |
+|---|---|
+| VCO | Voltage Controlled Oscillator: the sound source. A voltage at `pitch` changes its frequency. |
+| VCA | Voltage Controlled Amplifier: makes a signal louder or quieter, controlled by a voltage at `cv`. |
+| LFO | Low Frequency Oscillator: a very slow oscillator that modulates other modules, e.g. for tremolo. |
+| CV | Control Voltage: a signal that controls a module instead of being heard. |
+| Gate | A signal that is either on or off, e.g. "a key is held". |
+| ADSR | Attack, Decay, Sustain, Release: the four stages of an envelope, the loudness curve of a note. |
+| 1 V/octave | Pitch convention: one volt more doubles the frequency. |
+| PolyBLEP | Polynomial Band-Limited Step: smooths the jumps of saw and square to reduce aliasing. |
+| Aliasing | Unwanted tones caused by frequencies above half the sample rate folding back. |
