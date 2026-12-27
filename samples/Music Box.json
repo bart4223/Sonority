@@ -1,0 +1,27 @@
+{
+  "sonority": 1,
+  "name": "Music Box",
+  "modules": [
+    { "id": "clock1", "type": "clock", "knobs": { "tempo": 84 } },
+    { "id": "seq1", "type": "seq", "steps": [8, null, 10, null, 11, null, 8, null, 6, null, 8, null, 5, null, null, null] },
+    { "id": "adsr1", "type": "adsr", "knobs": { "attack": 0.001, "decay": 0.9, "sustain": 0, "release": 0.9 } },
+    { "id": "curve1", "type": "curve", "knobs": { "freq": 523.3, "length": 0.5, "a": 3, "b": 6, "c": 0, "d": 0 }, "formula": "sin(x)+sin(4x)/a+sin(9x)/b" },
+    { "id": "vca1", "type": "vca", "knobs": { "gain": 0, "depth": 1 } },
+    { "id": "delay1", "type": "delay", "knobs": { "time": 0.36, "feedback": 0.35, "mix": 0.25 } },
+    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.75, "damp": 0.35, "mix": 0.3 } },
+    { "id": "scope1", "type": "scope", "knobs": { "time": 10 } },
+    { "id": "out1", "type": "out", "knobs": { "volume": 0.3 } }
+  ],
+  "cables": [
+    ["clock1.gate", "seq1.clock"],
+    ["seq1.gate", "adsr1.gate"],
+    ["seq1.pitch", "curve1.pitch"],
+    ["curve1.wave", "vca1.in"],
+    ["adsr1.env", "vca1.cv"],
+    ["vca1.out", "delay1.in"],
+    ["delay1.out", "reverb1.in"],
+    ["reverb1.out", "scope1.in"],
+    ["reverb1.out", "out1.in"]
+  ]
+}
+

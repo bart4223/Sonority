@@ -1,0 +1,33 @@
+{
+  "sonority": 1,
+  "name": "Slow Strings",
+  "modules": [
+    { "id": "keys1", "type": "keys", "knobs": { "octave": 0, "glide": 0, "voices": 8 } },
+    { "id": "lfo1", "type": "lfo", "knobs": { "rate": 5.2, "level": 0.004 } },
+    { "id": "mixer1", "type": "mixer", "knobs": { "level1": 1, "level2": 1, "level3": 0, "level4": 0 } },
+    { "id": "vco1", "type": "vco", "knobs": { "freq": 261.6 } },
+    { "id": "vco2", "type": "vco", "knobs": { "freq": 262.6 } },
+    { "id": "mixer2", "type": "mixer", "knobs": { "level1": 0.5, "level2": 0.5, "level3": 0.7, "level4": 0.7 } },
+    { "id": "vcf1", "type": "vcf", "knobs": { "cutoff": 2200, "res": 0.05, "depth": 0 } },
+    { "id": "adsr1", "type": "adsr", "knobs": { "attack": 0.7, "decay": 0.5, "sustain": 0.85, "release": 1.6 } },
+    { "id": "vca1", "type": "vca", "knobs": { "gain": 0, "depth": 1 } },
+    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.9, "damp": 0.45, "mix": 0.4 } },
+    { "id": "out1", "type": "out", "knobs": { "volume": 0.15 } },
+    { "id": "scope1", "type": "scope", "knobs": { "time": 20 } }
+  ],
+  "cables": [
+    ["keys1.pitch", "mixer1.in1"],
+    ["lfo1.sine", "mixer1.in2"],
+    ["mixer1.out", "vco1.pitch"],
+    ["keys1.pitch", "vco2.pitch"],
+    ["vco1.saw", "mixer2.in1"],
+    ["vco2.saw", "mixer2.in2"],
+    ["mixer2.out", "vcf1.in"],
+    ["keys1.gate", "adsr1.gate"],
+    ["vcf1.low", "vca1.in"],
+    ["adsr1.env", "vca1.cv"],
+    ["vca1.out", "reverb1.in"],
+    ["reverb1.out", "out1.in"],
+    ["reverb1.out", "scope1.in"]
+  ]
+}

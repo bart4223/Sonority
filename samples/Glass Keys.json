@@ -1,0 +1,25 @@
+{
+  "sonority": 1,
+  "name": "Glass Keys",
+  "modules": [
+    { "id": "keys1", "type": "keys", "knobs": { "octave": 0, "glide": 0, "voices": 8 } },
+    { "id": "curve1", "type": "curve", "knobs": { "freq": 523.3, "length": 0.5, "a": 4, "b": 1, "c": 0, "d": 0 }, "formula": "sin(x+sin(3x)/a*2)" },
+    { "id": "adsr1", "type": "adsr", "knobs": { "attack": 0.002, "decay": 1.6, "sustain": 0.15, "release": 1.2 } },
+    { "id": "vca1", "type": "vca", "knobs": { "gain": 0, "depth": 1 } },
+    { "id": "delay1", "type": "delay", "knobs": { "time": 0.29, "feedback": 0.3, "mix": 0.2 } },
+    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.85, "damp": 0.25, "mix": 0.35 } },
+    { "id": "scope1", "type": "scope", "knobs": { "time": 10 } },
+    { "id": "out1", "type": "out", "knobs": { "volume": 0.2 } }
+  ],
+  "cables": [
+    ["keys1.pitch", "curve1.pitch"],
+    ["keys1.gate", "adsr1.gate"],
+    ["curve1.wave", "vca1.in"],
+    ["adsr1.env", "vca1.cv"],
+    ["vca1.out", "delay1.in"],
+    ["delay1.out", "reverb1.in"],
+    ["reverb1.out", "scope1.in"],
+    ["reverb1.out", "out1.in"]
+  ]
+}
+

@@ -1,0 +1,32 @@
+{
+  "sonority": 1,
+  "name": "Blue Night",
+  "modules": [
+    { "id": "lfo1", "type": "lfo", "knobs": { "rate": 0.23, "level": 0.2 } },
+    { "id": "lfo2", "type": "lfo", "knobs": { "rate": 2.6, "level": 0.09 } },
+    { "id": "mixer1", "type": "mixer", "knobs": { "level1": 1, "level2": 1, "level3": 0, "level4": 0 } },
+    { "id": "quant1", "type": "quant", "knobs": { "scale": 5, "root": 9 } },
+    { "id": "vco1", "type": "vco", "knobs": { "freq": 220 } },
+    { "id": "adsr1", "type": "adsr", "knobs": { "attack": 0.02, "decay": 0.35, "sustain": 0.2, "release": 0.6 } },
+    { "id": "vcf1", "type": "vcf", "knobs": { "cutoff": 900, "res": 0.3, "depth": 0.3 } },
+    { "id": "vca1", "type": "vca", "knobs": { "gain": 0, "depth": 1 } },
+    { "id": "delay1", "type": "delay", "knobs": { "time": 0.46, "feedback": 0.45, "mix": 0.3 } },
+    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.85, "damp": 0.5, "mix": 0.35 } },
+    { "id": "out1", "type": "out", "knobs": { "volume": 0.3 } }
+  ],
+  "cables": [
+    ["lfo1.sine", "mixer1.in1"],
+    ["lfo2.tri", "mixer1.in2"],
+    ["mixer1.out", "quant1.in"],
+    ["quant1.out", "vco1.pitch"],
+    ["quant1.change", "adsr1.gate"],
+    ["vco1.saw", "vcf1.in"],
+    ["adsr1.env", "vcf1.cutoff"],
+    ["vcf1.low", "vca1.in"],
+    ["adsr1.env", "vca1.cv"],
+    ["vca1.out", "delay1.in"],
+    ["delay1.out", "reverb1.in"],
+    ["reverb1.out", "out1.in"]
+  ]
+}
+

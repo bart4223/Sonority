@@ -1,0 +1,28 @@
+{
+  "sonority": 1,
+  "name": "Dub Chords",
+  "modules": [
+    { "id": "keys1", "type": "keys", "knobs": { "octave": 0, "glide": 0, "voices": 4 } },
+    { "id": "vco1", "type": "vco", "knobs": { "freq": 130.8 } },
+    { "id": "adsr1", "type": "adsr", "knobs": { "attack": 0.002, "decay": 0.18, "sustain": 0, "release": 0.12 } },
+    { "id": "vcf1", "type": "vcf", "knobs": { "cutoff": 500, "res": 0.55, "depth": 0.55 } },
+    { "id": "vca1", "type": "vca", "knobs": { "gain": 0, "depth": 1 } },
+    { "id": "delay1", "type": "delay", "knobs": { "time": 0.375, "feedback": 0.62, "mix": 0.45 } },
+    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.7, "damp": 0.6, "mix": 0.2 } },
+    { "id": "scope1", "type": "scope", "knobs": { "time": 20 } },
+    { "id": "out1", "type": "out", "knobs": { "volume": 0.3 } }
+  ],
+  "cables": [
+    ["keys1.pitch", "vco1.pitch"],
+    ["keys1.gate", "adsr1.gate"],
+    ["vco1.square", "vcf1.in"],
+    ["adsr1.env", "vcf1.cutoff"],
+    ["vcf1.low", "vca1.in"],
+    ["adsr1.env", "vca1.cv"],
+    ["vca1.out", "delay1.in"],
+    ["delay1.out", "reverb1.in"],
+    ["reverb1.out", "scope1.in"],
+    ["reverb1.out", "out1.in"]
+  ]
+}
+
