@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–9 done, 10–11 open
+# Sonority – ToDo (Bart4223) · Phases 0–10 done, 11 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -68,7 +68,7 @@ Question: can it play a sequence on its own?
 - [x] Quantizer: snaps a voltage to the notes of a scale
 - [x] Curve from Curves, usable as waveform or envelope
 
-## Phase 10 – Polyphony (delivered, waiting for test)
+## Phase 10 – Polyphony (done)
 - [x] Play chords: several voices from the keyboard and MIDI, one patch for all of them
 - [x] Voice stealing when all voices are busy
 - [x] Chord samples
