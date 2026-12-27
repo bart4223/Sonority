@@ -10,7 +10,8 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 const button = byId<HTMLButtonElement>("power");
 const modern = byId<HTMLInputElement>("modern");
 const rack = byId("rack");
-const layout = panelLayout(rack, () => patch.cables());
+const hint = () => document.querySelector<HTMLElement>(".hint")!.offsetHeight + 40;
+const layout = panelLayout(byId("frame"), rack, () => patch.cables(), hint);
 
 /** Mirror of the patch in the worklet, for display and to fill a new engine. */
 const patch = new Patch(48000);
@@ -68,8 +69,8 @@ function buildRack(): void {
     panel.append(title);
     if (type.type === "scope") {
       const canvas = element("canvas");
-      canvas.width = 440;
-      canvas.height = 220;
+      canvas.width = 660;
+      canvas.height = 330;
       screens.set(id, { canvas, frame: null });
       panel.append(canvas);
     }
@@ -143,14 +144,14 @@ function drawScope({ canvas, frame }: { canvas: HTMLCanvasElement; frame: Float3
   const style = getComputedStyle(canvas);
   const { width, height } = canvas;
   g.clearRect(0, 0, width, height);
-  g.lineWidth = 1;
+  g.lineWidth = 1.5;
   g.strokeStyle = style.getPropertyValue("--grid");
   g.beginPath();
   for (let x = 1; x < 8; x++) g.rect((x * width) / 8, 0, 0, height);
   for (const volts of [-5, 0, 5]) g.rect(0, height / 2 - (volts * height) / 12, width, 0);
   g.stroke();
   if (!frame) return;
-  g.lineWidth = 3;
+  g.lineWidth = 4.5;
   g.strokeStyle = style.getPropertyValue("--trace");
   g.beginPath();
   frame.forEach((v, i) => g.lineTo((i / (frame.length - 1)) * width, height / 2 - (v * height) / 12));
@@ -237,3 +238,15 @@ if (typeof claude?.use === "function") claude.use("desktop").then(async (desktop
   install.hidden = false;
   install.addEventListener("click", () => void desktop!.install!.request());
 }).catch(() => {});
+
+const fill = byId<HTMLInputElement>("fill");
+try {
+  fill.checked = localStorage.getItem("sonority.fill") !== "0";
+} catch {}
+layout.setFill(fill.checked);
+fill.addEventListener("change", () => {
+  layout.setFill(fill.checked);
+  try {
+    localStorage.setItem("sonority.fill", fill.checked ? "1" : "0");
+  } catch {}
+});

@@ -52,6 +52,10 @@ npm run build   # dist/Sonority.html
 The grid has 16 steps (sixteenth notes) and one note per step. Its rows are two octaves of the minor
 pentatonic scale above the frequency of the VCO.
 
+## Rack
+"Fill window" zooms the whole rack (75 % to 220 %) so that the modules use the window. Until a module is
+moved by hand, they are also arranged anew when the window or the set of modules changes.
+
 ## Signal model
 - One signal type: audio, CV and gate are all numbers per sample, so anything can be patched anywhere
 - Internal scale in volts, like Eurorack: audio about ±5 V, gate 0/5 V, pitch 1 V/octave

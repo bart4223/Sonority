@@ -41,6 +41,7 @@ Question: can it play a sequence on its own?
 - [x] Clock module (idea: borrowed from Clocks)
 - [x] Step sequencer (idea: a pixel grid borrowed from Grids)
 - [x] ADSR envelope
+- [x] Zoom the rack to fill the window ("Fill window")
 
 ## Phase 5 – Console
 - [ ] Command table as single source (console, help, autocomplete, suggestion)

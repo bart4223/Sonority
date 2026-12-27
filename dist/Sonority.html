@@ -26,7 +26,7 @@
   .close:hover { border-color:var(--line); color:var(--ink); }
   button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
   button:focus-visible, .dial:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  #rack { position:relative;  background:var(--rack); border-radius:4px; user-select:none; -webkit-user-select:none; touch-action:none; }
+  #rack { position:relative; transform-origin:0 0; background:var(--rack); border-radius:4px; user-select:none; -webkit-user-select:none; touch-action:none; }
   .panel { position:absolute; box-sizing:border-box; width:max-content; display:flex; flex-direction:column; min-width:150px; padding:10px; background:var(--panel); border:1px solid var(--line); border-radius:3px; }
   .panel.scope { width:262px; }
   canvas { width:100%; aspect-ratio:2; background:var(--screen); border:1px solid var(--line); border-radius:3px; margin-bottom:8px; }
@@ -82,10 +82,11 @@
     <button type="button" data-add="out">Out</button>
   </span>
   <button id="arrange" type="button">Arrange</button>
+  <label><input id="fill" type="checkbox" checked> Fill window</label>
   <button id="install" type="button" hidden>Install app</button>
   <span id="status" aria-live="polite">Press Start</span>
 </header>
-<main id="rack"></main>
+<main id="frame"><div id="rack"></div></main>
 <p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Click the sequencer grid to set or clear notes. Move modules by their title, Arrange tidies up. Add modules at the top, remove them with the × in their title. Knobs: drag up and down, Shift for fine, double click to reset.</p>
 <script>"use strict";
 (() => {
@@ -598,7 +599,8 @@
     const isOutput = (path2) => jack(path2)?.dataset.kind === "out";
     const local = (x, y) => {
       const box = rack2.getBoundingClientRect();
-      return { x: x - box.left, y: y - box.top };
+      const scale = box.width / rack2.offsetWidth;
+      return { x: (x - box.left) / scale, y: (y - box.top) / scale };
     };
     const center = (path2) => {
       const box = jack(path2).getBoundingClientRect();
@@ -864,13 +866,44 @@
     }
     return { x: GAP, y: ys[ys.length - 1] };
   }
+  var ZOOM = { min: 0.75, max: 2.2, step: 0.05 };
+  function fitScale(sizes, viewWidth, viewHeight, room) {
+    for (let i = Math.round((ZOOM.max - ZOOM.min) / ZOOM.step); i > 0; i--) {
+      const scale = ZOOM.min + i * ZOOM.step;
+      const positions = arrange(sizes, viewWidth / scale);
+      const fits = sizes.every(({ id, width, height }) => {
+        const { x, y } = positions.get(id);
+        return (x + width + GAP) * scale <= viewWidth && (y + height + room) * scale <= viewHeight;
+      });
+      if (fits) return scale;
+    }
+    return ZOOM.min;
+  }
+  function boundsScale(rects, viewWidth, viewHeight, room) {
+    if (!rects.length) return 1;
+    const right = Math.max(...rects.map((r) => r.x + r.width)) + GAP;
+    const bottom = Math.max(...rects.map((r) => r.y + r.height)) + room;
+    return Math.min(ZOOM.max, Math.max(ZOOM.min, Math.min(viewWidth / right, viewHeight / bottom)));
+  }
 
   // src/ui/panels.ts
   var GRID = 8;
-  var CABLE_ROOM = 120;
-  function panelLayout(rack2, cables) {
+  var CABLE_ROOM = 100;
+  var MIN_HEIGHT = 320;
+  function panelLayout(frame, rack2, cables, below) {
     const positions = /* @__PURE__ */ new Map();
     let moved = false;
+    let fill2 = true;
+    let scale = 1;
+    const view = () => ({
+      width: frame.clientWidth,
+      height: Math.max(MIN_HEIGHT, innerHeight - (frame.getBoundingClientRect().top + scrollY) - below())
+    });
+    function zoom(to) {
+      scale = to;
+      rack2.style.width = `${frame.clientWidth / scale}px`;
+      rack2.style.transform = scale === 1 ? "" : `scale(${scale})`;
+    }
     const panels = () => [...rack2.querySelectorAll(".panel")];
     const idOf = (panel) => panel.dataset.module;
     function put(panel, position) {
@@ -880,10 +913,22 @@
     }
     function fit() {
       const bottom = Math.max(0, ...panels().map((p) => p.offsetTop + p.offsetHeight));
-      rack2.style.height = `${bottom + CABLE_ROOM}px`;
+      const height = Math.max(bottom + CABLE_ROOM, fill2 ? view().height / scale : 0);
+      rack2.style.height = `${height}px`;
+      frame.style.height = `${height * scale}px`;
     }
     const rectOf = (p) => ({ x: p.offsetLeft, y: p.offsetTop, width: p.offsetWidth, height: p.offsetHeight });
+    function refit() {
+      const all = panels();
+      const rects = all.map((p) => ({ ...rectOf(p), ...positions.get(idOf(p)) ?? { x: GAP, y: GAP } }));
+      const { width, height } = view();
+      zoom(fill2 ? boundsScale(rects, width, height, CABLE_ROOM) : 1);
+      all.forEach((panel, i) => put(panel, rects[i]));
+      fit();
+    }
     function place() {
+      if (fill2 && !moved) return arrangeAll();
+      zoom(scale);
       const all = panels();
       for (const panel of all) {
         const known = positions.get(idOf(panel));
@@ -896,7 +941,7 @@
         put(panel, spot);
         taken.push(rectOf(panel));
       }
-      fit();
+      refit();
     }
     function arrangeAll() {
       const byId2 = new Map(panels().map((p) => [idOf(p), p]));
@@ -905,6 +950,8 @@
         width: byId2.get(id).offsetWidth,
         height: byId2.get(id).offsetHeight
       }));
+      const { width, height } = view();
+      zoom(fill2 ? fitScale(sizes, width, height, CABLE_ROOM) : 1);
       for (const [id, position] of arrange(sizes, rack2.clientWidth)) {
         positions.set(id, position);
         put(byId2.get(id), position);
@@ -929,13 +976,13 @@
       };
       handle.addEventListener("pointerdown", (e) => {
         if (e.target.closest("button")) return;
-        grab = { x: e.clientX - panel.offsetLeft, y: e.clientY - panel.offsetTop };
+        grab = { x: e.clientX / scale - panel.offsetLeft, y: e.clientY / scale - panel.offsetTop };
         handle.setPointerCapture(e.pointerId);
         front();
         e.preventDefault();
       });
       handle.addEventListener("pointermove", (e) => {
-        if (grab) move(e.clientX - grab.x, e.clientY - grab.y);
+        if (grab) move(e.clientX / scale - grab.x, e.clientY / scale - grab.y);
       });
       handle.addEventListener("pointerup", () => grab = null);
       handle.addEventListener("pointercancel", () => grab = null);
@@ -948,12 +995,13 @@
         move(panel.offsetLeft + step[0] * GRID * 2, panel.offsetTop + step[1] * GRID * 2);
       });
     }
-    addEventListener("resize", () => {
-      if (!moved) return arrangeAll();
-      for (const panel of panels()) put(panel, positions.get(idOf(panel)) ?? { x: GAP, y: GAP });
-      fit();
-    });
-    return { place, arrange: arrangeAll, movable, forget: (id) => positions.delete(id) };
+    const update = () => moved ? refit() : arrangeAll();
+    addEventListener("resize", update);
+    const setFill = (on) => {
+      fill2 = on;
+      update();
+    };
+    return { place, arrange: arrangeAll, movable, setFill, forget: (id) => positions.delete(id) };
   }
 
   // src/ui/widgets.ts
@@ -1009,7 +1057,8 @@
   var button = byId("power");
   var modern = byId("modern");
   var rack = byId("rack");
-  var layout = panelLayout(rack, () => patch.cables());
+  var hint = () => document.querySelector(".hint").offsetHeight + 40;
+  var layout = panelLayout(byId("frame"), rack, () => patch.cables(), hint);
   var patch = new Patch(48e3);
   var engine = null;
   var playing = false;
@@ -1059,8 +1108,8 @@
       panel.append(title);
       if (type.type === "scope") {
         const canvas = element("canvas");
-        canvas.width = 440;
-        canvas.height = 220;
+        canvas.width = 660;
+        canvas.height = 330;
         screens.set(id, { canvas, frame: null });
         panel.append(canvas);
       }
@@ -1128,14 +1177,14 @@
     const style = getComputedStyle(canvas);
     const { width, height } = canvas;
     g.clearRect(0, 0, width, height);
-    g.lineWidth = 1;
+    g.lineWidth = 1.5;
     g.strokeStyle = style.getPropertyValue("--grid");
     g.beginPath();
     for (let x = 1; x < 8; x++) g.rect(x * width / 8, 0, 0, height);
     for (const volts of [-5, 0, 5]) g.rect(0, height / 2 - volts * height / 12, width, 0);
     g.stroke();
     if (!frame) return;
-    g.lineWidth = 3;
+    g.lineWidth = 4.5;
     g.strokeStyle = style.getPropertyValue("--trace");
     g.beginPath();
     frame.forEach((v, i) => g.lineTo(i / (frame.length - 1) * width, height / 2 - v * height / 12));
@@ -1214,6 +1263,19 @@
     install.hidden = false;
     install.addEventListener("click", () => void desktop.install.request());
   }).catch(() => {
+  });
+  var fill = byId("fill");
+  try {
+    fill.checked = localStorage.getItem("sonority.fill") !== "0";
+  } catch {
+  }
+  layout.setFill(fill.checked);
+  fill.addEventListener("change", () => {
+    layout.setFill(fill.checked);
+    try {
+      localStorage.setItem("sonority.fill", fill.checked ? "1" : "0");
+    } catch {
+    }
   });
 })();
 </script>

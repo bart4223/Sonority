@@ -1,13 +1,32 @@
 // Panels sit freely in the rack: drag them by their title (or use the arrow keys there).
-import { GAP, arrange, flowOrder, freeSpot, type Position, type Rect } from "../core/layout.ts";
+import { GAP, arrange, boundsScale, fitScale, flowOrder, freeSpot, type Position, type Rect } from "../core/layout.ts";
 
 const GRID = 8;
 /** Room below the lowest panel for hanging cables. */
-const CABLE_ROOM = 120;
+const CABLE_ROOM = 100;
+const MIN_HEIGHT = 320;
 
-export function panelLayout(rack: HTMLElement, cables: () => [string, string][]) {
+/**
+ * "frame" takes the room on the page, "rack" lies in it and is zoomed as a whole, so that
+ * everything inside keeps working in unzoomed pixels. "below" is the height used under the frame.
+ */
+export function panelLayout(frame: HTMLElement, rack: HTMLElement, cables: () => [string, string][], below: () => number) {
   const positions = new Map<string, Position>();
   let moved = false; // until the user moves something, the rack follows the window width
+
+  let fill = true; // zoom the rack so that the modules use the window
+  let scale = 1;
+
+  const view = () => ({
+    width: frame.clientWidth,
+    height: Math.max(MIN_HEIGHT, innerHeight - (frame.getBoundingClientRect().top + scrollY) - below()),
+  });
+
+  function zoom(to: number): void {
+    scale = to;
+    rack.style.width = `${frame.clientWidth / scale}px`;
+    rack.style.transform = scale === 1 ? "" : `scale(${scale})`;
+  }
 
   const panels = () => [...rack.querySelectorAll<HTMLElement>(".panel")];
   const idOf = (panel: HTMLElement) => panel.dataset.module!;
@@ -21,13 +40,27 @@ export function panelLayout(rack: HTMLElement, cables: () => [string, string][])
 
   function fit(): void {
     const bottom = Math.max(0, ...panels().map((p) => p.offsetTop + p.offsetHeight));
-    rack.style.height = `${bottom + CABLE_ROOM}px`;
+    const height = Math.max(bottom + CABLE_ROOM, fill ? view().height / scale : 0);
+    rack.style.height = `${height}px`;
+    frame.style.height = `${height * scale}px`;
   }
 
   const rectOf = (p: HTMLElement): Rect => ({ x: p.offsetLeft, y: p.offsetTop, width: p.offsetWidth, height: p.offsetHeight });
 
+  /** Zoom for panels the user has placed, and show them there. */
+  function refit(): void {
+    const all = panels();
+    const rects = all.map((p) => ({ ...rectOf(p), ...(positions.get(idOf(p)) ?? { x: GAP, y: GAP }) }));
+    const { width, height } = view();
+    zoom(fill ? boundsScale(rects, width, height, CABLE_ROOM) : 1);
+    all.forEach((panel, i) => put(panel, rects[i]));
+    fit();
+  }
+
   /** Places all panels of a freshly built rack, new ones where there is room. */
   function place(): void {
+    if (fill && !moved) return arrangeAll();
+    zoom(scale);
     const all = panels();
     for (const panel of all) {
       const known = positions.get(idOf(panel));
@@ -40,7 +73,7 @@ export function panelLayout(rack: HTMLElement, cables: () => [string, string][])
       put(panel, spot);
       taken.push(rectOf(panel));
     }
-    fit();
+    refit();
   }
 
   function arrangeAll(): void {
@@ -50,6 +83,8 @@ export function panelLayout(rack: HTMLElement, cables: () => [string, string][])
       width: byId.get(id)!.offsetWidth,
       height: byId.get(id)!.offsetHeight,
     }));
+    const { width, height } = view();
+    zoom(fill ? fitScale(sizes, width, height, CABLE_ROOM) : 1);
     for (const [id, position] of arrange(sizes, rack.clientWidth)) {
       positions.set(id, position);
       put(byId.get(id)!, position);
@@ -75,13 +110,13 @@ export function panelLayout(rack: HTMLElement, cables: () => [string, string][])
     };
     handle.addEventListener("pointerdown", (e) => {
       if ((e.target as Element).closest("button")) return;
-      grab = { x: e.clientX - panel.offsetLeft, y: e.clientY - panel.offsetTop };
+      grab = { x: e.clientX / scale - panel.offsetLeft, y: e.clientY / scale - panel.offsetTop };
       handle.setPointerCapture(e.pointerId);
       front();
       e.preventDefault();
     });
     handle.addEventListener("pointermove", (e) => {
-      if (grab) move(e.clientX - grab.x, e.clientY - grab.y);
+      if (grab) move(e.clientX / scale - grab.x, e.clientY / scale - grab.y);
     });
     handle.addEventListener("pointerup", () => (grab = null));
     handle.addEventListener("pointercancel", () => (grab = null));
@@ -95,11 +130,12 @@ export function panelLayout(rack: HTMLElement, cables: () => [string, string][])
     });
   }
 
-  addEventListener("resize", () => {
-    if (!moved) return arrangeAll();
-    for (const panel of panels()) put(panel, positions.get(idOf(panel)) ?? { x: GAP, y: GAP });
-    fit();
-  });
+  const update = () => (moved ? refit() : arrangeAll());
+  addEventListener("resize", update);
+  const setFill = (on: boolean) => {
+    fill = on;
+    update();
+  };
 
-  return { place, arrange: arrangeAll, movable, forget: (id: string) => positions.delete(id) };
+  return { place, arrange: arrangeAll, movable, setFill, forget: (id: string) => positions.delete(id) };
 }

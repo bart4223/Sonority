@@ -62,3 +62,28 @@ export function freeSpot(taken: Rect[], width: number, height: number, rackWidth
   }
   return { x: GAP, y: ys[ys.length - 1] };
 }
+
+/** How far the rack may be zoomed: below the minimum the page scrolls instead. */
+export const ZOOM = { min: 0.75, max: 2.2, step: 0.05 };
+
+/** Largest zoom at which the arranged panels, with room for hanging cables, fit into the view. */
+export function fitScale(sizes: Size[], viewWidth: number, viewHeight: number, room: number): number {
+  for (let i = Math.round((ZOOM.max - ZOOM.min) / ZOOM.step); i > 0; i--) {
+    const scale = ZOOM.min + i * ZOOM.step;
+    const positions = arrange(sizes, viewWidth / scale);
+    const fits = sizes.every(({ id, width, height }) => {
+      const { x, y } = positions.get(id)!;
+      return (x + width + GAP) * scale <= viewWidth && (y + height + room) * scale <= viewHeight;
+    });
+    if (fits) return scale;
+  }
+  return ZOOM.min;
+}
+
+/** The same for panels that stay where they are. */
+export function boundsScale(rects: Rect[], viewWidth: number, viewHeight: number, room: number): number {
+  if (!rects.length) return 1;
+  const right = Math.max(...rects.map((r) => r.x + r.width)) + GAP;
+  const bottom = Math.max(...rects.map((r) => r.y + r.height)) + room;
+  return Math.min(ZOOM.max, Math.max(ZOOM.min, Math.min(viewWidth / right, viewHeight / bottom)));
+}

@@ -35,7 +35,8 @@ export function cableLayer(rack: HTMLElement, host: Host) {
   const isOutput = (path: string) => jack(path)?.dataset.kind === "out";
   const local = (x: number, y: number): Point => {
     const box = rack.getBoundingClientRect();
-    return { x: x - box.left, y: y - box.top };
+    const scale = box.width / rack.offsetWidth; // the rack may be zoomed
+    return { x: (x - box.left) / scale, y: (y - box.top) / scale };
   };
   const center = (path: string): Point => {
     const box = jack(path)!.getBoundingClientRect();
