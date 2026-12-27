@@ -16,6 +16,21 @@ a question, and the answer may change what comes next.
 - Plugin formats (AU/VST), DAW integration
 - Polyphony
 
+## Cables
+Cables are splines, taken over from [Splines2](https://github.com/bart4223/Splines2). Each one is a
+single cubic Bézier from jack to jack; both handles point down, so longer cables sag more:
+
+```ts
+const sag = 40 + 0.25 * Math.hypot(b.x - a.x, b.y - a.y);
+g.moveTo(a.x, a.y);
+g.bezierCurveTo(a.x, a.y + sag, b.x, b.y + sag, b.x, b.y);
+```
+
+- Picking: the cable with the smallest distance to the pointer is the one to replug or remove
+- Plugging: the sag swings briefly and settles with an easing curve
+- Signal flow: a dot moves along the cable at constant speed (arc length), like the ship in Splines2
+- The geometry lives in `src/core` and is tested without DOM
+
 ## Signal model
 - One signal type: audio, CV and gate are all numbers per sample, so anything can be patched anywhere
 - Internal scale in volts, like Eurorack: audio about ±5 V, gate 0/5 V, pitch 1 V/octave

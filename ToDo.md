@@ -25,6 +25,10 @@ Question: does the module model hold up?
 Question: does patching feel good?
 - [ ] Panels in rack rows, knobs, jacks
 - [ ] Drag cables, remove cables
+- [ ] Cables drawn as splines: one cubic Bézier per cable, both handles pointing down for the sag
+- [ ] Click a cable (smallest distance to the curve) to replug or remove it
+- [ ] Cables swing briefly after plugging and settle with an easing curve
+- [ ] A dot travels along the cable to show the signal flow (for example in time with clock or gate)
 - [ ] Scope module
 - [ ] Dark mode following the system, "Modern look" checkbox
 
