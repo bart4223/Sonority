@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–8 done, 9–11 open
+# Sonority – ToDo (Bart4223) · Phases 0–9 done, 10–11 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -64,7 +64,7 @@ Question: can it play a sequence on its own?
 - [x] Recording to WAV (in the artifact inside a ZIP)
 - [x] Keyboard samples: solo lead, key bass, soft pad
 
-## Phase 9 – Quantizer and curve (delivered, waiting for test)
+## Phase 9 – Quantizer and curve (done)
 - [x] Quantizer: snaps a voltage to the notes of a scale
 - [x] Curve from Curves, usable as waveform or envelope
 
