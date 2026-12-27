@@ -36,7 +36,7 @@ Question: does patching feel good?
 - [x] Add and remove modules
 - [x] Free positioning of the panels, Arrange button (order follows the signal flow)
 
-## Phase 4 – Make it move  (delivered, waiting for test)
+## Phase 4 – Make it move  (done)
 Question: can it play a sequence on its own?
 - [x] Clock module (idea: borrowed from Clocks)
 - [x] Step sequencer (idea: a pixel grid borrowed from Grids)
