@@ -7,7 +7,7 @@ export const out: ModuleType = {
   outputs: ["speaker"],
   params: [
     { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },
-    { name: "on", min: 0, max: 1, value: 0, smooth: true },
+    { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true },
   ],
   create() {
     return (inputs, params, outputs) => {

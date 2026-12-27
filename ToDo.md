@@ -23,16 +23,16 @@ Question: does the module model hold up?
 - [x] Tests, including offline rendering of a patch
 - [x] Fixed demo patch in the UI: wave selector, tremolo by a second VCO, list of cables
 
-## Phase 3 – Rack and cables
+## Phase 3 – Rack and cables  (delivered, waiting for test)
 Question: does patching feel good?
-- [ ] Panels in rack rows, knobs, jacks
-- [ ] Drag cables, remove cables
-- [ ] Cables drawn as splines: one cubic Bézier per cable, both handles pointing down for the sag
-- [ ] Click a cable (smallest distance to the curve) to replug or remove it
-- [ ] Cables swing briefly after plugging and settle with an easing curve
-- [ ] A dot travels along the cable to show the signal flow (for example in time with clock or gate)
-- [ ] Scope module
-- [ ] Dark mode following the system, "Modern look" checkbox
+- [x] Panels in rack rows, knobs, jacks
+- [x] Drag cables, remove cables
+- [x] Cables drawn as splines: one cubic Bézier per cable, both handles pointing down for the sag
+- [x] Click a cable (smallest distance to the curve) to replug or remove it
+- [x] Cables swing briefly after plugging and settle with an easing curve
+- [x] A dot travels along the cable to show the signal flow (for example in time with clock or gate)
+- [x] Scope module
+- [x] Dark mode following the system, "Modern look" checkbox
 
 ## Phase 4 – Make it move
 Question: can it play a sequence on its own?

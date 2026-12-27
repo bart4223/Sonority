@@ -1,10 +1,14 @@
 // What a module is: named inputs, outputs and parameters, plus a per-sample process function.
 // All signals are volts.
 
-export type ParamSpec = { name: string; min: number; max: number; value: number; smooth?: boolean };
+export type ParamSpec = { name: string; min: number; max: number; value: number; smooth?: boolean; log?: boolean; hidden?: boolean; unit?: string };
 
 /** Called once per sample. Arrays are indexed in the order of the names in the module type. */
-export type Process = (inputs: Float64Array, params: Float64Array, outputs: Float64Array) => void;
+export type Process = {
+  (inputs: Float64Array, params: Float64Array, outputs: Float64Array): void;
+  /** Only for modules that show their signal: the latest frame, once. */
+  take?: () => Float32Array | null;
+};
 
 export type ModuleType = {
   type: string;

@@ -4,39 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sonority</title>
-<meta name="claude:search" content="Sonority is a small synthesizer in the making, in the style of a Eurorack. Start and stop a tone, choose sine, saw or square, add a tremolo and see which outputs are patched to which inputs.">
+<meta name="claude:search" content="Sonority is a small modular synthesizer in the style of a Eurorack. Patch oscillators, amplifier, scope and output with cables, turn the knobs and watch the signal.">
 <style>
-  :root { color-scheme: light dark; --bg:#e9e9ec; --panel:#fff; --ink:#1c1c1e; --muted:#66666c; --line:#b9b9c0; --accent:#0a66d0; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#161618; --panel:#242427; --ink:#eee; --muted:#a2a2a9; --line:#4a4a51; --accent:#5aa9ff; } }
-  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, sans-serif; }
-  .panel { max-width:380px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; }
-  h1 { margin:0 0 12px; font-size:18px; }
-  label { display:grid; grid-template-columns:80px 1fr 70px; gap:8px; align-items:center; margin:10px 0; }
-  input[type=range], meter { width:100%; accent-color:var(--accent); }
-  select { font:inherit; justify-self:start; }
-  button { font:inherit; padding:6px 20px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); cursor:pointer; }
+  :root { color-scheme: light dark; --bg:#d9d9de; --rack:#b9b9c1; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0;
+    --screen:#fff; --grid:#d4d4da; --trace:#0a66d0; --dot:#fff; --cable0:#d9342b; --cable1:#0a7a3f; --cable2:#c77700; --cable3:#7a3fc4; --cable4:#0a66d0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121214; --rack:#1c1c1f; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#55555d; --accent:#5aa9ff;
+    --screen:#0d1410; --grid:#26382c; --trace:#6ee7a0; --dot:#fff; --cable0:#ff6b60; --cable1:#4cd187; --cable2:#ffb02e; --cable3:#b78cff; --cable4:#5aa9ff; } }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--ink); font:13px/1.3 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px; }
+  h1 { margin:0; font-size:18px; }
+  h2 { margin:0 0 8px; font-size:13px; }
+  #status { color:var(--muted); }
+  button { font:inherit; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); cursor:pointer; }
+  header button { padding:5px 18px; }
   button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
-  dl { display:grid; grid-template-columns:80px 1fr; gap:4px 8px; margin:14px 0 0; color:var(--muted); font-size:12px; }
-  dd { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
-  output { text-align:right; font-variant-numeric:tabular-nums; }
+  button:focus-visible, .dial:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #rack { position:relative; padding:8px 8px 120px; background:var(--rack); border-radius:4px; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  .panel { display:flex; flex-direction:column; min-width:150px; padding:10px; background:var(--panel); border:1px solid var(--line); border-radius:3px; }
+  .panel.scope { width:240px; }
+  canvas { width:100%; aspect-ratio:2; background:var(--screen); border:1px solid var(--line); border-radius:3px; margin-bottom:8px; }
+  meter { width:100%; margin:8px 0; }
+  .knobs { display:flex; justify-content:center; gap:14px; margin-bottom:10px; }
+  .knob { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:52px; }
+  .knob span { color:var(--muted); }
+  .knob output { font-variant-numeric:tabular-nums; }
+  .dial { width:42px; height:42px; border-radius:50%; background:var(--screen); border:2px solid var(--line); cursor:ns-resize; position:relative; rotate:var(--turn); touch-action:none; }
+  .dial::after { content:""; position:absolute; left:50%; top:3px; width:3px; height:14px; margin-left:-1.5px; border-radius:2px; background:var(--accent); }
+  .jacks { display:flex; justify-content:center; gap:12px; margin-top:6px; }
+  .jacks.in { margin-top:auto; }
+  .jacks.out { padding-top:6px; border-top:1px solid var(--line); }
+  .port { display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--muted); font-size:11px; }
+  .jack { width:22px; height:22px; padding:0; border-radius:50%; border:5px solid var(--line); background:#000; }
+  #cables { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+  .cable { fill:none; stroke-width:5; stroke-linecap:round; opacity:.85; }
+  .cable.selected { stroke-width:8; opacity:1; }
+  .cable.loose { stroke:var(--ink); stroke-dasharray:8 6; }
+  .dot { fill:var(--dot); stroke:#000; stroke-width:1; }
+  #remove { position:absolute; translate:-50% -50%; width:24px; height:24px; border-radius:50%; font-size:16px; line-height:1; }
+  [hidden] { display:none !important; }
+  .hint { color:var(--muted); font-size:12px; }
+  body.modern { --bg:#eef0f5; --rack:#dde1ea; --panel:#fff; --line:#cfd4df; }
+  body.modern #rack, body.modern .panel, body.modern canvas { border-radius:14px; }
+  body.modern .panel { border-color:transparent; box-shadow:0 6px 18px rgb(20 30 60 / .14); }
+  body.modern button { border-radius:999px; }
+  body.modern .dial { border-color:transparent; box-shadow:0 2px 8px rgb(0 0 0 / .25), inset 0 0 0 2px var(--line); }
+  @media (prefers-color-scheme: dark) { body.modern { --bg:#0e1017; --rack:#151926; --panel:#202637; --line:#333b52; } body.modern .panel { box-shadow:0 6px 18px rgb(0 0 0 / .45); } }
 </style>
 </head>
 <body>
-<main class="panel">
+<header>
   <h1>Sonority</h1>
   <button id="power" type="button" aria-pressed="false">Start</button>
+  <label><input id="modern" type="checkbox"> Modern look</label>
   <button id="install" type="button" hidden>Install app</button>
-  <label>Wave <select id="wave"><option value="sine">Sine</option><option value="saw">Saw</option><option value="square">Square</option></select></label>
-  <label>Frequency <input id="freq" type="range" min="0" max="1" step="0.001"> <output id="freqValue"></output></label>
-  <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.3"> <output id="volumeValue"></output></label>
-  <label>Tremolo <span><input id="tremolo" type="checkbox"></span></label>
-  <label>Speed <input id="speed" type="range" min="0.5" max="12" step="0.1" value="5"> <output id="speedValue"></output></label>
-  <label>Signal <meter id="meter" min="0" value="0"></meter> <output id="peak">0.00 V</output></label>
-  <dl>
-    <dt>Status</dt><dd id="status" aria-live="polite">Press Start</dd>
-    <dt>Cables</dt><dd id="cables"></dd>
-  </dl>
-</main>
+  <span id="status" aria-live="polite">Press Start</span>
+</header>
+<main id="rack"></main>
+<p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Knobs: drag up and down, Shift for fine, double click to reset.</p>
 <script>/*APP*/</script>
 </body>
 </html>

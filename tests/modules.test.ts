@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { vco } from "../src/core/modules/vco.ts";
-import { MAX_FREQ, MIN_FREQ, freqToSlider, sliderToFreq } from "../src/core/scale.ts";
+import { fromPosition, toPosition } from "../src/core/scale.ts";
 
 const RATE = 48000;
 
@@ -36,9 +36,10 @@ test("PolyBLEP lowers aliasing of saw and square", () => {
   assert.ok(level(square, 13000) < 0.5 * level(naiveSquare, 13000));
 });
 
-test("slider mapping is exponential, reversible and clamped", () => {
-  assert.equal(sliderToFreq(0), MIN_FREQ);
-  assert.ok(Math.abs(sliderToFreq(1) - MAX_FREQ) < 1e-9);
-  assert.ok(Math.abs(sliderToFreq(freqToSlider(220)) - 220) < 1e-9);
-  assert.equal(sliderToFreq(Number.NaN), MIN_FREQ);
+test("knob mapping is exponential for frequencies, reversible and clamped", () => {
+  const spec = vco.params[0];
+  assert.equal(fromPosition(spec, 0), spec.min);
+  assert.ok(Math.abs(fromPosition(spec, 1) - spec.max) < 1e-9);
+  assert.ok(Math.abs(fromPosition(spec, toPosition(spec, 220)) - 220) < 1e-9);
+  assert.equal(fromPosition(spec, Number.NaN), spec.min);
 });

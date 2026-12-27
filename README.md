@@ -39,6 +39,12 @@ npm run check   # type check
 npm run build   # dist/Sonority.html
 ```
 
+## Patching
+- Drag from jack to jack, or click one and then the other (keyboard: Enter on both)
+- Pull a plug from an input or drag a cable to replug it, drop it in the open to remove it
+- Click a cable and press Delete or ×
+- Knobs: drag up and down, Shift for fine, mouse wheel, arrow keys, double click to reset
+
 ## Signal model
 - One signal type: audio, CV and gate are all numbers per sample, so anything can be patched anywhere
 - Internal scale in volts, like Eurorack: audio about ±5 V, gate 0/5 V, pitch 1 V/octave
@@ -69,6 +75,7 @@ The same commands describe what the buttons and cables do.
 |---|---|
 | VCO | Voltage Controlled Oscillator: the sound source. A voltage at `pitch` changes its frequency. |
 | VCA | Voltage Controlled Amplifier: makes a signal louder or quieter, controlled by a voltage at `cv`. |
+| Scope | Oscilloscope module: draws the signal at `in`. `time` sets how much time one screen shows. |
 | Out | Output module: the way to the speakers. Takes a signal at `in`, sets the volume and limits it to ±5 V. |
 | LFO | Low Frequency Oscillator: a very slow oscillator that modulates other modules, e.g. for tremolo. |
 | CV | Control Voltage: a signal that controls a module instead of being heard. |

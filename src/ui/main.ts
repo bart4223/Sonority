@@ -1,131 +1,173 @@
-import { AUDIO_VOLTS } from "../core/module.ts";
 import { Patch, type Command } from "../core/patch.ts";
-import { freqToSlider, sliderToFreq } from "../core/scale.ts";
 import type { FromWorklet } from "../core/messages.ts";
-
-declare const WORKLET_SOURCE: string;
+import { createEngine, type Engine } from "./engine.ts";
+import { cableLayer } from "./cables.ts";
+import { knob } from "./knob.ts";
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = byId<HTMLButtonElement>("power");
-const wave = byId<HTMLSelectElement>("wave");
-const freq = byId<HTMLInputElement>("freq");
-const volume = byId<HTMLInputElement>("volume");
-const tremolo = byId<HTMLInputElement>("tremolo");
-const rate = byId<HTMLInputElement>("speed");
-const meter = byId<HTMLMeterElement>("meter");
+const modern = byId<HTMLInputElement>("modern");
+const rack = byId("rack");
 
 /** Mirror of the patch in the worklet, for display and to fill a new engine. */
 const patch = new Patch(48000);
-let context: AudioContext | null = null;
-let node: AudioWorkletNode | null = null;
+let engine: Engine | null = null;
 let playing = false;
 let busy = false;
+let levels: Record<string, number> = {};
+const screens = new Map<string, { canvas: HTMLCanvasElement; frame: Float32Array | null }>();
+const meters = new Map<string, HTMLMeterElement>();
 
 function run(command: Command): void {
   patch.apply(command);
-  node?.port.postMessage(command);
+  engine?.send(command);
 }
 
-const set = (target: string, value: number) => run({ op: "set", target, value });
+const status = (text: string) => (byId("status").textContent = text);
 
-function show(id: string, text: string): void {
-  byId(id).textContent = text;
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
 }
 
-function updateControls(): void {
-  const hz = sliderToFreq(Number(freq.value));
-  show("freqValue", `${hz.toFixed(hz < 100 ? 1 : 0)} Hz`);
-  show("volumeValue", `${Math.round(Number(volume.value) * 100)} %`);
-  show("speedValue", `${Number(rate.value).toFixed(1)} Hz`);
-  set("vco1.freq", hz);
-  set("vco2.freq", Number(rate.value));
-  set("out1.volume", Number(volume.value));
+function jacks(id: string, names: string[], kind: "in" | "out"): HTMLElement {
+  const row = element("div", `jacks ${kind}`);
+  for (const name of names) {
+    const jack = element("button", "jack");
+    jack.type = "button";
+    jack.dataset.jack = `${id}.${name}`;
+    jack.dataset.kind = kind;
+    jack.setAttribute("aria-label", `${id} ${kind === "in" ? "input" : "output"} ${name}`);
+    const label = element("span", "port", name);
+    label.append(jack);
+    row.append(label);
+  }
+  return row;
 }
 
-function updateCables(): void {
-  run({ op: "patch", from: `vco1.${wave.value}`, to: "vca1.in" });
-  if (tremolo.checked) run({ op: "patch", from: "vco2.sine", to: "vca1.cv" });
-  else run({ op: "unpatch", to: "vca1.cv" });
-  // the LFO swings ±5 V: 0.6 ± 0.4 keeps the whole swing audible without clipping the gain
-  set("vca1.gain", tremolo.checked ? 0.6 : 1);
-  set("vca1.depth", 0.4);
-  show("cables", patch.cables().map(([from, to]) => `${from} → ${to}`).join("\n"));
-}
-
-async function loadWorklet(target: AudioContext): Promise<void> {
-  const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: "text/javascript" }));
-  try {
-    await target.audioWorklet.addModule(url);
-  } catch {
-    // opened as a local file, Chromium refuses blob URLs (origin "null") but accepts a data URL
-    try {
-      await target.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(WORKLET_SOURCE));
-    } catch {
-      // the browser's message would repeat the whole data URL
-      throw new Error("This view does not allow the audio engine. Open the Sonority artifact or app, or the file in a browser.");
+function buildRack(): void {
+  // one row for sources, one for what shapes and shows them
+  const rows = [element("div", "row"), element("div", "row")];
+  for (const { id, type, values } of patch.modules()) {
+    const panel = element("section", `panel ${type.type}`);
+    panel.append(element("h2", "", id));
+    if (type.type === "scope") {
+      const canvas = element("canvas");
+      canvas.width = 440;
+      canvas.height = 220;
+      screens.set(id, { canvas, frame: null });
+      panel.append(canvas);
     }
-  } finally {
-    URL.revokeObjectURL(url);
+    const knobs = element("div", "knobs");
+    type.params.forEach((spec, i) => {
+      if (!spec.hidden) knobs.append(knob(spec, values[i], (value) => run({ op: "set", target: `${id}.${spec.name}`, value })));
+    });
+    panel.append(knobs);
+    if (type.type === "out") {
+      const meter = element("meter");
+      meter.max = 5;
+      meter.setAttribute("aria-label", "level");
+      meters.set(id, meter);
+      panel.append(meter);
+    }
+    panel.append(jacks(id, type.inputs, "in"));
+    if (type.type !== "out") panel.append(jacks(id, type.outputs, "out"));
+    rows[type.type === "vco" ? 0 : 1].append(panel);
   }
+  rack.prepend(...rows);
 }
 
-/** Must run inside a click, otherwise the browser keeps the audio context suspended. */
-async function createEngine(): Promise<void> {
-  const created = new AudioContext();
-  try {
-    const resumed = created.resume();
-    await loadWorklet(created);
-    await resumed;
-    node = new AudioWorkletNode(created, "sonority", { numberOfInputs: 0, outputChannelCount: [2] });
-    node.port.onmessage = (event: MessageEvent<FromWorklet>) => {
-      const m = event.data;
-      if (m.type === "error") return show("status", m.message);
-      meter.value = m.volts;
-      show("peak", `${m.volts.toFixed(2)} V`);
-    };
-    node.onprocessorerror = () => show("status", "The worklet stopped with an error.");
-    for (const command of patch.commands()) node.port.postMessage(command);
-    node.connect(created.destination);
-    context = created;
-  } catch (error) {
-    node = null;
-    await created.close();
-    throw error;
+function receive(message: FromWorklet): void {
+  if (message.type === "error") return void status(message.message);
+  levels = message.levels;
+  for (const [id, frame] of Object.entries(message.scopes)) {
+    const screen = screens.get(id);
+    if (screen) screen.frame = frame;
   }
+  for (const [id, meter] of meters) meter.value = levels[`${id}.speaker`] ?? 0;
+}
+
+function drawScope({ canvas, frame }: { canvas: HTMLCanvasElement; frame: Float32Array | null }): void {
+  const g = canvas.getContext("2d")!;
+  const style = getComputedStyle(canvas);
+  const { width, height } = canvas;
+  g.clearRect(0, 0, width, height);
+  g.lineWidth = 1;
+  g.strokeStyle = style.getPropertyValue("--grid");
+  g.beginPath();
+  for (let x = 1; x < 8; x++) g.rect((x * width) / 8, 0, 0, height);
+  for (const volts of [-5, 0, 5]) g.rect(0, height / 2 - (volts * height) / 12, width, 0);
+  g.stroke();
+  if (!frame) return;
+  g.lineWidth = 3;
+  g.strokeStyle = style.getPropertyValue("--trace");
+  g.beginPath();
+  frame.forEach((v, i) => g.lineTo((i / (frame.length - 1)) * width, height / 2 - (v * height) / 12));
+  g.stroke();
 }
 
 button.addEventListener("click", async () => {
   if (busy) return;
   busy = true;
   try {
-    if (!context) await createEngine();
-    await context!.resume();
+    engine ??= await createEngine(patch, receive);
+    await engine.context.resume();
     playing = !playing;
-    set("out1.on", playing ? 1 : 0);
+    for (const { id, type } of patch.modules()) {
+      if (type.type === "out") run({ op: "set", target: `${id}.on`, value: playing ? 1 : 0 });
+    }
     button.textContent = playing ? "Stop" : "Start";
     button.setAttribute("aria-pressed", String(playing));
-    show("status", playing ? "Playing" : "Stopped");
+    status(playing ? "Playing" : "Stopped");
   } catch (error) {
-    show("status", error instanceof Error ? error.message : String(error));
+    status(error instanceof Error ? error.message : String(error));
   } finally {
     busy = false;
   }
 });
 
-for (const [type, id] of [["vco", "vco1"], ["vco", "vco2"], ["vca", "vca1"], ["out", "out1"]]) {
+// default rack
+for (const [type, id] of [["vco", "vco1"], ["vco", "vco2"], ["vca", "vca1"], ["scope", "scope1"], ["out", "out1"]]) {
   run({ op: "add", type, id });
 }
+run({ op: "set", target: "vco2.freq", value: 5 });
+run({ op: "set", target: "vca1.gain", value: 0.6 });
+run({ op: "set", target: "vca1.depth", value: 0.4 });
+run({ op: "patch", from: "vco1.sine", to: "vca1.in" });
 run({ op: "patch", from: "vca1.out", to: "out1.in" });
-freq.value = String(freqToSlider(220));
-meter.max = AUDIO_VOLTS;
-updateControls();
-updateCables();
-for (const input of [freq, volume, rate]) input.addEventListener("input", updateControls);
-for (const input of [wave, tremolo]) input.addEventListener("change", updateCables);
+run({ op: "patch", from: "vca1.out", to: "scope1.in" });
+buildRack();
+
+const layer = cableLayer(rack, {
+  cables: () => patch.cables(),
+  levels: () => levels,
+  connect: (from, to) => run({ op: "patch", from, to }),
+  disconnect: (to) => run({ op: "unpatch", to }),
+});
+requestAnimationFrame(function tick(now) {
+  layer.draw(now, engine !== null);
+  screens.forEach(drawScope);
+  requestAnimationFrame(tick);
+});
+
+// "Modern look" is a convenience of this browser only
+try {
+  modern.checked = localStorage.getItem("sonority.modern") === "1";
+} catch {}
+const look = () => document.body.classList.toggle("modern", modern.checked);
+look();
+modern.addEventListener("change", () => {
+  look();
+  try {
+    localStorage.setItem("sonority.modern", modern.checked ? "1" : "0");
+  } catch {}
+});
 
 // Desktop app: offer to install, only where the capability exists.
 type Desktop = { install?: { state(): Promise<string>; request(): Promise<unknown> } };
-const claude = (window as { claude?: { use(name: string): Promise<Desktop | null> } }).claude;
+const claude = (window as { claude?: { use?: (name: string) => Promise<Desktop | null> } }).claude;
 // Outside the artifact (file opened directly, previews) window.claude can be missing or lack use().
 if (typeof claude?.use === "function") claude.use("desktop").then(async (desktop) => {
   if ((await desktop?.install?.state()) !== "available") return;

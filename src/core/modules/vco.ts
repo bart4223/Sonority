@@ -17,7 +17,7 @@ export const vco: ModuleType = {
   type: "vco",
   inputs: ["pitch"], // 1 V per octave, added to freq
   outputs: ["sine", "saw", "square"],
-  params: [{ name: "freq", min: 0.1, max: 8000, value: 220, smooth: true }],
+  params: [{ name: "freq", min: 0.1, max: 8000, value: 220, smooth: true, log: true, unit: "Hz" }],
   create(sampleRate) {
     let phase = 0;
     return (inputs, params, outputs) => {

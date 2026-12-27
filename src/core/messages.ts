@@ -3,6 +3,6 @@ import type { Command } from "./patch.ts";
 export type ToWorklet = Command;
 
 export type FromWorklet =
-  /** Peak of the last meter interval in volts. */
-  | { type: "peak"; volts: number }
+  /** About 30 times per second: peak volts per output and new scope frames. */
+  | { type: "frame"; levels: Record<string, number>; scopes: Record<string, Float32Array> }
   | { type: "error"; message: string };

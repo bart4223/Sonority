@@ -4,39 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sonority</title>
-<meta name="claude:search" content="Sonority is a small synthesizer in the making, in the style of a Eurorack. Start and stop a tone, choose sine, saw or square, add a tremolo and see which outputs are patched to which inputs.">
+<meta name="claude:search" content="Sonority is a small modular synthesizer in the style of a Eurorack. Patch oscillators, amplifier, scope and output with cables, turn the knobs and watch the signal.">
 <style>
-  :root { color-scheme: light dark; --bg:#e9e9ec; --panel:#fff; --ink:#1c1c1e; --muted:#66666c; --line:#b9b9c0; --accent:#0a66d0; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#161618; --panel:#242427; --ink:#eee; --muted:#a2a2a9; --line:#4a4a51; --accent:#5aa9ff; } }
-  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, sans-serif; }
-  .panel { max-width:380px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; }
-  h1 { margin:0 0 12px; font-size:18px; }
-  label { display:grid; grid-template-columns:80px 1fr 70px; gap:8px; align-items:center; margin:10px 0; }
-  input[type=range], meter { width:100%; accent-color:var(--accent); }
-  select { font:inherit; justify-self:start; }
-  button { font:inherit; padding:6px 20px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); cursor:pointer; }
+  :root { color-scheme: light dark; --bg:#d9d9de; --rack:#b9b9c1; --panel:#f4f4f6; --ink:#1c1c1e; --muted:#5f5f66; --line:#8e8e97; --accent:#0a66d0;
+    --screen:#fff; --grid:#d4d4da; --trace:#0a66d0; --dot:#fff; --cable0:#d9342b; --cable1:#0a7a3f; --cable2:#c77700; --cable3:#7a3fc4; --cable4:#0a66d0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121214; --rack:#1c1c1f; --panel:#2a2a2e; --ink:#eee; --muted:#a2a2a9; --line:#55555d; --accent:#5aa9ff;
+    --screen:#0d1410; --grid:#26382c; --trace:#6ee7a0; --dot:#fff; --cable0:#ff6b60; --cable1:#4cd187; --cable2:#ffb02e; --cable3:#b78cff; --cable4:#5aa9ff; } }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--ink); font:13px/1.3 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px; }
+  h1 { margin:0; font-size:18px; }
+  h2 { margin:0 0 8px; font-size:13px; }
+  #status { color:var(--muted); }
+  button { font:inherit; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); cursor:pointer; }
+  header button { padding:5px 18px; }
   button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
-  dl { display:grid; grid-template-columns:80px 1fr; gap:4px 8px; margin:14px 0 0; color:var(--muted); font-size:12px; }
-  dd { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
-  output { text-align:right; font-variant-numeric:tabular-nums; }
+  button:focus-visible, .dial:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #rack { position:relative; padding:8px 8px 120px; background:var(--rack); border-radius:4px; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  .panel { display:flex; flex-direction:column; min-width:150px; padding:10px; background:var(--panel); border:1px solid var(--line); border-radius:3px; }
+  .panel.scope { width:240px; }
+  canvas { width:100%; aspect-ratio:2; background:var(--screen); border:1px solid var(--line); border-radius:3px; margin-bottom:8px; }
+  meter { width:100%; margin:8px 0; }
+  .knobs { display:flex; justify-content:center; gap:14px; margin-bottom:10px; }
+  .knob { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:52px; }
+  .knob span { color:var(--muted); }
+  .knob output { font-variant-numeric:tabular-nums; }
+  .dial { width:42px; height:42px; border-radius:50%; background:var(--screen); border:2px solid var(--line); cursor:ns-resize; position:relative; rotate:var(--turn); touch-action:none; }
+  .dial::after { content:""; position:absolute; left:50%; top:3px; width:3px; height:14px; margin-left:-1.5px; border-radius:2px; background:var(--accent); }
+  .jacks { display:flex; justify-content:center; gap:12px; margin-top:6px; }
+  .jacks.in { margin-top:auto; }
+  .jacks.out { padding-top:6px; border-top:1px solid var(--line); }
+  .port { display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--muted); font-size:11px; }
+  .jack { width:22px; height:22px; padding:0; border-radius:50%; border:5px solid var(--line); background:#000; }
+  #cables { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+  .cable { fill:none; stroke-width:5; stroke-linecap:round; opacity:.85; }
+  .cable.selected { stroke-width:8; opacity:1; }
+  .cable.loose { stroke:var(--ink); stroke-dasharray:8 6; }
+  .dot { fill:var(--dot); stroke:#000; stroke-width:1; }
+  #remove { position:absolute; translate:-50% -50%; width:24px; height:24px; border-radius:50%; font-size:16px; line-height:1; }
+  [hidden] { display:none !important; }
+  .hint { color:var(--muted); font-size:12px; }
+  body.modern { --bg:#eef0f5; --rack:#dde1ea; --panel:#fff; --line:#cfd4df; }
+  body.modern #rack, body.modern .panel, body.modern canvas { border-radius:14px; }
+  body.modern .panel { border-color:transparent; box-shadow:0 6px 18px rgb(20 30 60 / .14); }
+  body.modern button { border-radius:999px; }
+  body.modern .dial { border-color:transparent; box-shadow:0 2px 8px rgb(0 0 0 / .25), inset 0 0 0 2px var(--line); }
+  @media (prefers-color-scheme: dark) { body.modern { --bg:#0e1017; --rack:#151926; --panel:#202637; --line:#333b52; } body.modern .panel { box-shadow:0 6px 18px rgb(0 0 0 / .45); } }
 </style>
 </head>
 <body>
-<main class="panel">
+<header>
   <h1>Sonority</h1>
   <button id="power" type="button" aria-pressed="false">Start</button>
+  <label><input id="modern" type="checkbox"> Modern look</label>
   <button id="install" type="button" hidden>Install app</button>
-  <label>Wave <select id="wave"><option value="sine">Sine</option><option value="saw">Saw</option><option value="square">Square</option></select></label>
-  <label>Frequency <input id="freq" type="range" min="0" max="1" step="0.001"> <output id="freqValue"></output></label>
-  <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.3"> <output id="volumeValue"></output></label>
-  <label>Tremolo <span><input id="tremolo" type="checkbox"></span></label>
-  <label>Speed <input id="speed" type="range" min="0.5" max="12" step="0.1" value="5"> <output id="speedValue"></output></label>
-  <label>Signal <meter id="meter" min="0" value="0"></meter> <output id="peak">0.00 V</output></label>
-  <dl>
-    <dt>Status</dt><dd id="status" aria-live="polite">Press Start</dd>
-    <dt>Cables</dt><dd id="cables"></dd>
-  </dl>
-</main>
+  <span id="status" aria-live="polite">Press Start</span>
+</header>
+<main id="rack"></main>
+<p class="hint">Patch: drag from jack to jack, or click one and then the other. Pull a plug from an input or drag a cable to replug it; drop it in the open to remove it. Click a cable and press Delete or ×. Knobs: drag up and down, Shift for fine, double click to reset.</p>
 <script>"use strict";
 (() => {
   // src/core/module.ts
@@ -52,12 +77,68 @@
     outputs: ["speaker"],
     params: [
       { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },
-      { name: "on", min: 0, max: 1, value: 0, smooth: true }
+      { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true }
     ],
     create() {
       return (inputs, params, outputs) => {
         outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);
       };
+    }
+  };
+
+  // src/core/capture.ts
+  var FRAME_SIZE = 256;
+  var Capture = class {
+    frame = new Float32Array(FRAME_SIZE);
+    filling = new Float32Array(FRAME_SIZE);
+    index = -1;
+    // -1: waiting for the trigger
+    waited = 0;
+    skipped = 0;
+    last = 0;
+    fresh = false;
+    /** step: number of samples per point of the frame. */
+    push(value, step) {
+      const rising = this.last < 0 && value >= 0;
+      this.last = value;
+      if (this.index < 0) {
+        if (!rising && ++this.waited < step * FRAME_SIZE * 2) return;
+        this.index = 0;
+        this.waited = 0;
+        this.skipped = step;
+      }
+      if (++this.skipped < step) return;
+      this.skipped -= step;
+      this.filling[this.index++] = value;
+      if (this.index === FRAME_SIZE) {
+        this.frame.set(this.filling);
+        this.fresh = true;
+        this.index = -1;
+      }
+    }
+    /** The latest complete frame, once. */
+    take() {
+      if (!this.fresh) return null;
+      this.fresh = false;
+      return this.frame.slice();
+    }
+  };
+
+  // src/core/modules/scope.ts
+  var scope = {
+    type: "scope",
+    inputs: ["in"],
+    outputs: [],
+    params: [{ name: "time", min: 2, max: 200, value: 20, log: true }],
+    // milliseconds per screen
+    create(sampleRate) {
+      const capture = new Capture();
+      return Object.assign(
+        (inputs, params) => {
+          capture.push(inputs[0], Math.max(1, params[0] * sampleRate / 1e3 / FRAME_SIZE));
+        },
+        { take: () => capture.take() }
+      );
     }
   };
 
@@ -94,12 +175,12 @@
     inputs: ["pitch"],
     // 1 V per octave, added to freq
     outputs: ["sine", "saw", "square"],
-    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true }],
+    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true, log: true, unit: "Hz" }],
     create(sampleRate) {
       let phase = 0;
       return (inputs, params, outputs) => {
-        const freq2 = clamp(params[0] * 2 ** inputs[0], 0, sampleRate * 0.45);
-        const dt = freq2 / sampleRate;
+        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate * 0.45);
+        const dt = freq / sampleRate;
         outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);
         outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));
         const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);
@@ -111,7 +192,7 @@
   };
 
   // src/core/modules/index.ts
-  var moduleTypes = new Map([vco, vca, out].map((m) => [m.type, m]));
+  var moduleTypes = new Map([vco, vca, scope, out].map((m) => [m.type, m]));
 
   // src/core/patch.ts
   var SMOOTHING_SECONDS = 0.01;
@@ -157,15 +238,16 @@
         outputs: new Float64Array(type.outputs.length),
         params,
         targets: params.slice(),
-        cables: type.inputs.map(() => null)
+        cables: type.inputs.map(() => null),
+        peaks: new Float64Array(type.outputs.length)
       });
       this.sort();
     }
     remove(id) {
-      const node2 = this.node(id);
+      const node = this.node(id);
       this.nodes.delete(id);
       for (const other of this.nodes.values()) {
-        other.cables = other.cables.map((c) => c?.node === node2 ? null : c);
+        other.cables = other.cables.map((c) => c?.node === node ? null : c);
       }
       this.sort();
     }
@@ -182,22 +264,22 @@
       this.sort();
     }
     set(target, value) {
-      const [node2, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");
-      const spec = node2.type.params[index];
-      node2.targets[index] = clamp(value, spec.min, spec.max);
-      if (!spec.smooth) node2.params[index] = node2.targets[index];
+      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");
+      const spec = node.type.params[index];
+      node.targets[index] = clamp(value, spec.min, spec.max);
+      if (!spec.smooth) node.params[index] = node.targets[index];
     }
     node(id) {
-      const node2 = this.nodes.get(id);
-      if (!node2) throw new Error(`No module "${id}"`);
-      return node2;
+      const node = this.nodes.get(id);
+      if (!node) throw new Error(`No module "${id}"`);
+      return node;
     }
     port(path, names, kind) {
       const [id, name] = path.split(".");
-      const node2 = this.node(id);
-      const index = names(node2.type).indexOf(name);
+      const node = this.node(id);
+      const index = names(node.type).indexOf(name);
       if (index < 0) throw new Error(`No ${kind} "${path}"`);
-      return [node2, index];
+      return [node, index];
     }
     /**
      * Sources are processed before their targets. In a feedback loop one cable has to point backwards:
@@ -206,11 +288,11 @@
     sort() {
       const visited = /* @__PURE__ */ new Set();
       const order = [];
-      const visit = (node2) => {
-        if (visited.has(node2)) return;
-        visited.add(node2);
-        for (const cable of node2.cables) if (cable) visit(cable.node);
-        order.push(node2);
+      const visit = (node) => {
+        if (visited.has(node)) return;
+        visited.add(node);
+        for (const cable of node.cables) if (cable) visit(cable.node);
+        order.push(node);
       };
       this.nodes.forEach(visit);
       this.order = order;
@@ -220,25 +302,48 @@
     next() {
       const order = this.order;
       for (let n = 0; n < order.length; n++) {
-        const node2 = order[n];
-        for (let i = 0; i < node2.cables.length; i++) {
-          const cable = node2.cables[i];
-          node2.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;
+        const node = order[n];
+        for (let i = 0; i < node.cables.length; i++) {
+          const cable = node.cables[i];
+          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;
         }
-        const { params, targets } = node2;
+        const { params, targets } = node;
         for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;
-        node2.process(node2.inputs, params, node2.outputs);
+        node.process(node.inputs, params, node.outputs);
+        const { outputs, peaks } = node;
+        for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));
       }
       let sum = 0;
       for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];
       return sum;
     }
+    /** Peak volts per output ("vco1.saw") since the last call. */
+    readLevels() {
+      const levels2 = {};
+      for (const node of this.nodes.values()) {
+        node.type.outputs.forEach((name, i) => levels2[`${node.id}.${name}`] = node.peaks[i]);
+        node.peaks.fill(0);
+      }
+      return levels2;
+    }
+    /** New frames of the scopes, by module name. */
+    readScopes() {
+      const frames = {};
+      for (const node of this.nodes.values()) {
+        const frame = node.process.take?.();
+        if (frame) frames[node.id] = frame;
+      }
+      return frames;
+    }
+    modules() {
+      return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets] }));
+    }
     /** All cables as [from, to], for display and later for files. */
     cables() {
       const list = [];
-      for (const node2 of this.nodes.values()) {
-        node2.cables.forEach((c, i) => {
-          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node2.id}.${node2.type.inputs[i]}`]);
+      for (const node of this.nodes.values()) {
+        node.cables.forEach((c, i) => {
+          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);
         });
       }
       return list;
@@ -254,62 +359,14 @@
     }
   };
 
-  // src/core/scale.ts
-  var MIN_FREQ = 50;
-  var MAX_FREQ = 2e3;
-  function sliderToFreq(position) {
-    return MIN_FREQ * (MAX_FREQ / MIN_FREQ) ** clamp(position, 0, 1);
-  }
-  function freqToSlider(freq2) {
-    return Math.log(clamp(freq2, MIN_FREQ, MAX_FREQ) / MIN_FREQ) / Math.log(MAX_FREQ / MIN_FREQ);
-  }
-
-  // src/ui/main.ts
-  var byId = (id) => document.getElementById(id);
-  var button = byId("power");
-  var wave = byId("wave");
-  var freq = byId("freq");
-  var volume = byId("volume");
-  var tremolo = byId("tremolo");
-  var rate = byId("speed");
-  var meter = byId("meter");
-  var patch = new Patch(48e3);
-  var context = null;
-  var node = null;
-  var playing = false;
-  var busy = false;
-  function run(command) {
-    patch.apply(command);
-    node?.port.postMessage(command);
-  }
-  var set = (target, value) => run({ op: "set", target, value });
-  function show(id, text) {
-    byId(id).textContent = text;
-  }
-  function updateControls() {
-    const hz = sliderToFreq(Number(freq.value));
-    show("freqValue", `${hz.toFixed(hz < 100 ? 1 : 0)} Hz`);
-    show("volumeValue", `${Math.round(Number(volume.value) * 100)} %`);
-    show("speedValue", `${Number(rate.value).toFixed(1)} Hz`);
-    set("vco1.freq", hz);
-    set("vco2.freq", Number(rate.value));
-    set("out1.volume", Number(volume.value));
-  }
-  function updateCables() {
-    run({ op: "patch", from: `vco1.${wave.value}`, to: "vca1.in" });
-    if (tremolo.checked) run({ op: "patch", from: "vco2.sine", to: "vca1.cv" });
-    else run({ op: "unpatch", to: "vca1.cv" });
-    set("vca1.gain", tremolo.checked ? 0.6 : 1);
-    set("vca1.depth", 0.4);
-    show("cables", patch.cables().map(([from, to]) => `${from} \u2192 ${to}`).join("\n"));
-  }
+  // src/ui/engine.ts
   async function loadWorklet(target) {
-    const url = URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/module.ts\n  var AUDIO_VOLTS = 5;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n\n  // src/core/modules/out.ts\n  var out = {\n    type: "out",\n    inputs: ["in"],\n    outputs: ["speaker"],\n    params: [\n      { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },\n      { name: "on", min: 0, max: 1, value: 0, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/modules/vca.ts\n  var vca = {\n    type: "vca",\n    inputs: ["in", "cv"],\n    outputs: ["out"],\n    params: [\n      { name: "gain", min: 0, max: 1, value: 1, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = inputs[0] * clamp(params[0] + params[1] * inputs[1] / AUDIO_VOLTS, 0, 1);\n      };\n    }\n  };\n\n  // src/core/modules/vco.ts\n  function polyBlep(t, dt) {\n    if (t < dt) {\n      const x = t / dt;\n      return x + x - x * x - 1;\n    }\n    if (t > 1 - dt) {\n      const x = (t - 1) / dt;\n      return x * x + x + x + 1;\n    }\n    return 0;\n  }\n  var vco = {\n    type: "vco",\n    inputs: ["pitch"],\n    // 1 V per octave, added to freq\n    outputs: ["sine", "saw", "square"],\n    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true }],\n    create(sampleRate2) {\n      let phase = 0;\n      return (inputs, params, outputs) => {\n        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate2 * 0.45);\n        const dt = freq / sampleRate2;\n        outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);\n        outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));\n        const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);\n        outputs[2] = AUDIO_VOLTS * square;\n        phase += dt;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/index.ts\n  var moduleTypes = new Map([vco, vca, out].map((m) => [m.type, m]));\n\n  // src/core/patch.ts\n  var SMOOTHING_SECONDS = 0.01;\n  var Patch = class {\n    sampleRate;\n    smoothing;\n    nodes = /* @__PURE__ */ new Map();\n    order = [];\n    speakers = [];\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smoothing = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    apply(command) {\n      switch (command.op) {\n        case "add":\n          this.add(command.type, command.id);\n          break;\n        case "remove":\n          this.remove(command.id);\n          break;\n        case "patch":\n          this.connect(command.from, command.to);\n          break;\n        case "unpatch":\n          this.disconnect(command.to);\n          break;\n        case "set":\n          this.set(command.target, command.value);\n          break;\n      }\n    }\n    add(typeName, id) {\n      const type = moduleTypes.get(typeName);\n      if (!type) throw new Error(`Unknown module type "${typeName}"`);\n      if (!/^[a-z][a-z0-9]*$/.test(id) || this.nodes.has(id)) throw new Error(`Invalid or used name "${id}"`);\n      const params = Float64Array.from(type.params, (p) => p.value);\n      this.nodes.set(id, {\n        id,\n        type,\n        process: type.create(this.sampleRate),\n        inputs: new Float64Array(type.inputs.length),\n        outputs: new Float64Array(type.outputs.length),\n        params,\n        targets: params.slice(),\n        cables: type.inputs.map(() => null)\n      });\n      this.sort();\n    }\n    remove(id) {\n      const node = this.node(id);\n      this.nodes.delete(id);\n      for (const other of this.nodes.values()) {\n        other.cables = other.cables.map((c) => c?.node === node ? null : c);\n      }\n      this.sort();\n    }\n    /** An input takes one cable (a new one replaces it), an output can feed many. */\n    connect(from, to) {\n      const [source, output] = this.port(from, (t) => t.outputs, "output");\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = { node: source, output };\n      this.sort();\n    }\n    disconnect(to) {\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = null;\n      this.sort();\n    }\n    set(target, value) {\n      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");\n      const spec = node.type.params[index];\n      node.targets[index] = clamp(value, spec.min, spec.max);\n      if (!spec.smooth) node.params[index] = node.targets[index];\n    }\n    node(id) {\n      const node = this.nodes.get(id);\n      if (!node) throw new Error(`No module "${id}"`);\n      return node;\n    }\n    port(path, names, kind) {\n      const [id, name] = path.split(".");\n      const node = this.node(id);\n      const index = names(node.type).indexOf(name);\n      if (index < 0) throw new Error(`No ${kind} "${path}"`);\n      return [node, index];\n    }\n    /**\n     * Sources are processed before their targets. In a feedback loop one cable has to point backwards:\n     * it delivers the value of the previous sample, which is the promised delay of exactly one sample.\n     */\n    sort() {\n      const visited = /* @__PURE__ */ new Set();\n      const order = [];\n      const visit = (node) => {\n        if (visited.has(node)) return;\n        visited.add(node);\n        for (const cable of node.cables) if (cable) visit(cable.node);\n        order.push(node);\n      };\n      this.nodes.forEach(visit);\n      this.order = order;\n      this.speakers = order.filter((n) => n.type.type === "out");\n    }\n    /** Computes one sample and returns the speaker signal in volts. */\n    next() {\n      const order = this.order;\n      for (let n = 0; n < order.length; n++) {\n        const node = order[n];\n        for (let i = 0; i < node.cables.length; i++) {\n          const cable = node.cables[i];\n          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;\n        }\n        const { params, targets } = node;\n        for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;\n        node.process(node.inputs, params, node.outputs);\n      }\n      let sum = 0;\n      for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];\n      return sum;\n    }\n    /** All cables as [from, to], for display and later for files. */\n    cables() {\n      const list = [];\n      for (const node of this.nodes.values()) {\n        node.cables.forEach((c, i) => {\n          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);\n        });\n      }\n      return list;\n    }\n    /** Commands that rebuild this patch. */\n    commands() {\n      const nodes = [...this.nodes.values()];\n      return [\n        ...nodes.map((n) => ({ op: "add", type: n.type.type, id: n.id })),\n        ...this.cables().map(([from, to]) => ({ op: "patch", from, to })),\n        ...nodes.flatMap((n) => n.type.params.map((p, i) => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] })))\n      ];\n    }\n  };\n\n  // src/worklets/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    patch = new Patch(sampleRate);\n    peak = 0;\n    samples = 0;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        try {\n          this.patch.apply(event.data);\n        } catch (error) {\n          this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });\n        }\n      };\n    }\n    send(message) {\n      this.port.postMessage(message);\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.patch.next();\n        left[i] = volts / AUDIO_VOLTS;\n        this.peak = Math.max(this.peak, Math.abs(volts));\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 10) {\n        this.send({ type: "peak", volts: this.peak });\n        this.peak = 0;\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'], { type: "text/javascript" }));
+    const url = URL.createObjectURL(new Blob(['"use strict";\n(() => {\n  // src/core/module.ts\n  var AUDIO_VOLTS = 5;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n\n  // src/core/modules/out.ts\n  var out = {\n    type: "out",\n    inputs: ["in"],\n    outputs: ["speaker"],\n    params: [\n      { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },\n      { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/capture.ts\n  var FRAME_SIZE = 256;\n  var Capture = class {\n    frame = new Float32Array(FRAME_SIZE);\n    filling = new Float32Array(FRAME_SIZE);\n    index = -1;\n    // -1: waiting for the trigger\n    waited = 0;\n    skipped = 0;\n    last = 0;\n    fresh = false;\n    /** step: number of samples per point of the frame. */\n    push(value, step) {\n      const rising = this.last < 0 && value >= 0;\n      this.last = value;\n      if (this.index < 0) {\n        if (!rising && ++this.waited < step * FRAME_SIZE * 2) return;\n        this.index = 0;\n        this.waited = 0;\n        this.skipped = step;\n      }\n      if (++this.skipped < step) return;\n      this.skipped -= step;\n      this.filling[this.index++] = value;\n      if (this.index === FRAME_SIZE) {\n        this.frame.set(this.filling);\n        this.fresh = true;\n        this.index = -1;\n      }\n    }\n    /** The latest complete frame, once. */\n    take() {\n      if (!this.fresh) return null;\n      this.fresh = false;\n      return this.frame.slice();\n    }\n  };\n\n  // src/core/modules/scope.ts\n  var scope = {\n    type: "scope",\n    inputs: ["in"],\n    outputs: [],\n    params: [{ name: "time", min: 2, max: 200, value: 20, log: true }],\n    // milliseconds per screen\n    create(sampleRate2) {\n      const capture = new Capture();\n      return Object.assign(\n        (inputs, params) => {\n          capture.push(inputs[0], Math.max(1, params[0] * sampleRate2 / 1e3 / FRAME_SIZE));\n        },\n        { take: () => capture.take() }\n      );\n    }\n  };\n\n  // src/core/modules/vca.ts\n  var vca = {\n    type: "vca",\n    inputs: ["in", "cv"],\n    outputs: ["out"],\n    params: [\n      { name: "gain", min: 0, max: 1, value: 1, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = inputs[0] * clamp(params[0] + params[1] * inputs[1] / AUDIO_VOLTS, 0, 1);\n      };\n    }\n  };\n\n  // src/core/modules/vco.ts\n  function polyBlep(t, dt) {\n    if (t < dt) {\n      const x = t / dt;\n      return x + x - x * x - 1;\n    }\n    if (t > 1 - dt) {\n      const x = (t - 1) / dt;\n      return x * x + x + x + 1;\n    }\n    return 0;\n  }\n  var vco = {\n    type: "vco",\n    inputs: ["pitch"],\n    // 1 V per octave, added to freq\n    outputs: ["sine", "saw", "square"],\n    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true, log: true, unit: "Hz" }],\n    create(sampleRate2) {\n      let phase = 0;\n      return (inputs, params, outputs) => {\n        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate2 * 0.45);\n        const dt = freq / sampleRate2;\n        outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);\n        outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));\n        const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);\n        outputs[2] = AUDIO_VOLTS * square;\n        phase += dt;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/index.ts\n  var moduleTypes = new Map([vco, vca, scope, out].map((m) => [m.type, m]));\n\n  // src/core/patch.ts\n  var SMOOTHING_SECONDS = 0.01;\n  var Patch = class {\n    sampleRate;\n    smoothing;\n    nodes = /* @__PURE__ */ new Map();\n    order = [];\n    speakers = [];\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smoothing = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    apply(command) {\n      switch (command.op) {\n        case "add":\n          this.add(command.type, command.id);\n          break;\n        case "remove":\n          this.remove(command.id);\n          break;\n        case "patch":\n          this.connect(command.from, command.to);\n          break;\n        case "unpatch":\n          this.disconnect(command.to);\n          break;\n        case "set":\n          this.set(command.target, command.value);\n          break;\n      }\n    }\n    add(typeName, id) {\n      const type = moduleTypes.get(typeName);\n      if (!type) throw new Error(`Unknown module type "${typeName}"`);\n      if (!/^[a-z][a-z0-9]*$/.test(id) || this.nodes.has(id)) throw new Error(`Invalid or used name "${id}"`);\n      const params = Float64Array.from(type.params, (p) => p.value);\n      this.nodes.set(id, {\n        id,\n        type,\n        process: type.create(this.sampleRate),\n        inputs: new Float64Array(type.inputs.length),\n        outputs: new Float64Array(type.outputs.length),\n        params,\n        targets: params.slice(),\n        cables: type.inputs.map(() => null),\n        peaks: new Float64Array(type.outputs.length)\n      });\n      this.sort();\n    }\n    remove(id) {\n      const node = this.node(id);\n      this.nodes.delete(id);\n      for (const other of this.nodes.values()) {\n        other.cables = other.cables.map((c) => c?.node === node ? null : c);\n      }\n      this.sort();\n    }\n    /** An input takes one cable (a new one replaces it), an output can feed many. */\n    connect(from, to) {\n      const [source, output] = this.port(from, (t) => t.outputs, "output");\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = { node: source, output };\n      this.sort();\n    }\n    disconnect(to) {\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = null;\n      this.sort();\n    }\n    set(target, value) {\n      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");\n      const spec = node.type.params[index];\n      node.targets[index] = clamp(value, spec.min, spec.max);\n      if (!spec.smooth) node.params[index] = node.targets[index];\n    }\n    node(id) {\n      const node = this.nodes.get(id);\n      if (!node) throw new Error(`No module "${id}"`);\n      return node;\n    }\n    port(path, names, kind) {\n      const [id, name] = path.split(".");\n      const node = this.node(id);\n      const index = names(node.type).indexOf(name);\n      if (index < 0) throw new Error(`No ${kind} "${path}"`);\n      return [node, index];\n    }\n    /**\n     * Sources are processed before their targets. In a feedback loop one cable has to point backwards:\n     * it delivers the value of the previous sample, which is the promised delay of exactly one sample.\n     */\n    sort() {\n      const visited = /* @__PURE__ */ new Set();\n      const order = [];\n      const visit = (node) => {\n        if (visited.has(node)) return;\n        visited.add(node);\n        for (const cable of node.cables) if (cable) visit(cable.node);\n        order.push(node);\n      };\n      this.nodes.forEach(visit);\n      this.order = order;\n      this.speakers = order.filter((n) => n.type.type === "out");\n    }\n    /** Computes one sample and returns the speaker signal in volts. */\n    next() {\n      const order = this.order;\n      for (let n = 0; n < order.length; n++) {\n        const node = order[n];\n        for (let i = 0; i < node.cables.length; i++) {\n          const cable = node.cables[i];\n          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;\n        }\n        const { params, targets } = node;\n        for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;\n        node.process(node.inputs, params, node.outputs);\n        const { outputs, peaks } = node;\n        for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));\n      }\n      let sum = 0;\n      for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];\n      return sum;\n    }\n    /** Peak volts per output ("vco1.saw") since the last call. */\n    readLevels() {\n      const levels = {};\n      for (const node of this.nodes.values()) {\n        node.type.outputs.forEach((name, i) => levels[`${node.id}.${name}`] = node.peaks[i]);\n        node.peaks.fill(0);\n      }\n      return levels;\n    }\n    /** New frames of the scopes, by module name. */\n    readScopes() {\n      const frames = {};\n      for (const node of this.nodes.values()) {\n        const frame = node.process.take?.();\n        if (frame) frames[node.id] = frame;\n      }\n      return frames;\n    }\n    modules() {\n      return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets] }));\n    }\n    /** All cables as [from, to], for display and later for files. */\n    cables() {\n      const list = [];\n      for (const node of this.nodes.values()) {\n        node.cables.forEach((c, i) => {\n          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);\n        });\n      }\n      return list;\n    }\n    /** Commands that rebuild this patch. */\n    commands() {\n      const nodes = [...this.nodes.values()];\n      return [\n        ...nodes.map((n) => ({ op: "add", type: n.type.type, id: n.id })),\n        ...this.cables().map(([from, to]) => ({ op: "patch", from, to })),\n        ...nodes.flatMap((n) => n.type.params.map((p, i) => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] })))\n      ];\n    }\n  };\n\n  // src/worklets/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    patch = new Patch(sampleRate);\n    samples = 0;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        try {\n          this.patch.apply(event.data);\n        } catch (error) {\n          this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });\n        }\n      };\n    }\n    send(message) {\n      this.port.postMessage(message);\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.patch.next();\n        left[i] = volts / AUDIO_VOLTS;\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 30) {\n        this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes() });\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'], { type: "text/javascript" }));
     try {
       await target.audioWorklet.addModule(url);
     } catch {
       try {
-        await target.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/module.ts\n  var AUDIO_VOLTS = 5;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n\n  // src/core/modules/out.ts\n  var out = {\n    type: "out",\n    inputs: ["in"],\n    outputs: ["speaker"],\n    params: [\n      { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },\n      { name: "on", min: 0, max: 1, value: 0, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/modules/vca.ts\n  var vca = {\n    type: "vca",\n    inputs: ["in", "cv"],\n    outputs: ["out"],\n    params: [\n      { name: "gain", min: 0, max: 1, value: 1, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = inputs[0] * clamp(params[0] + params[1] * inputs[1] / AUDIO_VOLTS, 0, 1);\n      };\n    }\n  };\n\n  // src/core/modules/vco.ts\n  function polyBlep(t, dt) {\n    if (t < dt) {\n      const x = t / dt;\n      return x + x - x * x - 1;\n    }\n    if (t > 1 - dt) {\n      const x = (t - 1) / dt;\n      return x * x + x + x + 1;\n    }\n    return 0;\n  }\n  var vco = {\n    type: "vco",\n    inputs: ["pitch"],\n    // 1 V per octave, added to freq\n    outputs: ["sine", "saw", "square"],\n    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true }],\n    create(sampleRate2) {\n      let phase = 0;\n      return (inputs, params, outputs) => {\n        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate2 * 0.45);\n        const dt = freq / sampleRate2;\n        outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);\n        outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));\n        const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);\n        outputs[2] = AUDIO_VOLTS * square;\n        phase += dt;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/index.ts\n  var moduleTypes = new Map([vco, vca, out].map((m) => [m.type, m]));\n\n  // src/core/patch.ts\n  var SMOOTHING_SECONDS = 0.01;\n  var Patch = class {\n    sampleRate;\n    smoothing;\n    nodes = /* @__PURE__ */ new Map();\n    order = [];\n    speakers = [];\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smoothing = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    apply(command) {\n      switch (command.op) {\n        case "add":\n          this.add(command.type, command.id);\n          break;\n        case "remove":\n          this.remove(command.id);\n          break;\n        case "patch":\n          this.connect(command.from, command.to);\n          break;\n        case "unpatch":\n          this.disconnect(command.to);\n          break;\n        case "set":\n          this.set(command.target, command.value);\n          break;\n      }\n    }\n    add(typeName, id) {\n      const type = moduleTypes.get(typeName);\n      if (!type) throw new Error(`Unknown module type "${typeName}"`);\n      if (!/^[a-z][a-z0-9]*$/.test(id) || this.nodes.has(id)) throw new Error(`Invalid or used name "${id}"`);\n      const params = Float64Array.from(type.params, (p) => p.value);\n      this.nodes.set(id, {\n        id,\n        type,\n        process: type.create(this.sampleRate),\n        inputs: new Float64Array(type.inputs.length),\n        outputs: new Float64Array(type.outputs.length),\n        params,\n        targets: params.slice(),\n        cables: type.inputs.map(() => null)\n      });\n      this.sort();\n    }\n    remove(id) {\n      const node = this.node(id);\n      this.nodes.delete(id);\n      for (const other of this.nodes.values()) {\n        other.cables = other.cables.map((c) => c?.node === node ? null : c);\n      }\n      this.sort();\n    }\n    /** An input takes one cable (a new one replaces it), an output can feed many. */\n    connect(from, to) {\n      const [source, output] = this.port(from, (t) => t.outputs, "output");\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = { node: source, output };\n      this.sort();\n    }\n    disconnect(to) {\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = null;\n      this.sort();\n    }\n    set(target, value) {\n      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");\n      const spec = node.type.params[index];\n      node.targets[index] = clamp(value, spec.min, spec.max);\n      if (!spec.smooth) node.params[index] = node.targets[index];\n    }\n    node(id) {\n      const node = this.nodes.get(id);\n      if (!node) throw new Error(`No module "${id}"`);\n      return node;\n    }\n    port(path, names, kind) {\n      const [id, name] = path.split(".");\n      const node = this.node(id);\n      const index = names(node.type).indexOf(name);\n      if (index < 0) throw new Error(`No ${kind} "${path}"`);\n      return [node, index];\n    }\n    /**\n     * Sources are processed before their targets. In a feedback loop one cable has to point backwards:\n     * it delivers the value of the previous sample, which is the promised delay of exactly one sample.\n     */\n    sort() {\n      const visited = /* @__PURE__ */ new Set();\n      const order = [];\n      const visit = (node) => {\n        if (visited.has(node)) return;\n        visited.add(node);\n        for (const cable of node.cables) if (cable) visit(cable.node);\n        order.push(node);\n      };\n      this.nodes.forEach(visit);\n      this.order = order;\n      this.speakers = order.filter((n) => n.type.type === "out");\n    }\n    /** Computes one sample and returns the speaker signal in volts. */\n    next() {\n      const order = this.order;\n      for (let n = 0; n < order.length; n++) {\n        const node = order[n];\n        for (let i = 0; i < node.cables.length; i++) {\n          const cable = node.cables[i];\n          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;\n        }\n        const { params, targets } = node;\n        for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;\n        node.process(node.inputs, params, node.outputs);\n      }\n      let sum = 0;\n      for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];\n      return sum;\n    }\n    /** All cables as [from, to], for display and later for files. */\n    cables() {\n      const list = [];\n      for (const node of this.nodes.values()) {\n        node.cables.forEach((c, i) => {\n          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);\n        });\n      }\n      return list;\n    }\n    /** Commands that rebuild this patch. */\n    commands() {\n      const nodes = [...this.nodes.values()];\n      return [\n        ...nodes.map((n) => ({ op: "add", type: n.type.type, id: n.id })),\n        ...this.cables().map(([from, to]) => ({ op: "patch", from, to })),\n        ...nodes.flatMap((n) => n.type.params.map((p, i) => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] })))\n      ];\n    }\n  };\n\n  // src/worklets/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    patch = new Patch(sampleRate);\n    peak = 0;\n    samples = 0;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        try {\n          this.patch.apply(event.data);\n        } catch (error) {\n          this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });\n        }\n      };\n    }\n    send(message) {\n      this.port.postMessage(message);\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.patch.next();\n        left[i] = volts / AUDIO_VOLTS;\n        this.peak = Math.max(this.peak, Math.abs(volts));\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 10) {\n        this.send({ type: "peak", volts: this.peak });\n        this.peak = 0;\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'));
+        await target.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";\n(() => {\n  // src/core/module.ts\n  var AUDIO_VOLTS = 5;\n  function clamp(value, min, max) {\n    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;\n  }\n\n  // src/core/modules/out.ts\n  var out = {\n    type: "out",\n    inputs: ["in"],\n    outputs: ["speaker"],\n    params: [\n      { name: "volume", min: 0, max: 1, value: 0.3, smooth: true },\n      { name: "on", min: 0, max: 1, value: 0, smooth: true, hidden: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = clamp(inputs[0] * params[0] * params[1], -AUDIO_VOLTS, AUDIO_VOLTS);\n      };\n    }\n  };\n\n  // src/core/capture.ts\n  var FRAME_SIZE = 256;\n  var Capture = class {\n    frame = new Float32Array(FRAME_SIZE);\n    filling = new Float32Array(FRAME_SIZE);\n    index = -1;\n    // -1: waiting for the trigger\n    waited = 0;\n    skipped = 0;\n    last = 0;\n    fresh = false;\n    /** step: number of samples per point of the frame. */\n    push(value, step) {\n      const rising = this.last < 0 && value >= 0;\n      this.last = value;\n      if (this.index < 0) {\n        if (!rising && ++this.waited < step * FRAME_SIZE * 2) return;\n        this.index = 0;\n        this.waited = 0;\n        this.skipped = step;\n      }\n      if (++this.skipped < step) return;\n      this.skipped -= step;\n      this.filling[this.index++] = value;\n      if (this.index === FRAME_SIZE) {\n        this.frame.set(this.filling);\n        this.fresh = true;\n        this.index = -1;\n      }\n    }\n    /** The latest complete frame, once. */\n    take() {\n      if (!this.fresh) return null;\n      this.fresh = false;\n      return this.frame.slice();\n    }\n  };\n\n  // src/core/modules/scope.ts\n  var scope = {\n    type: "scope",\n    inputs: ["in"],\n    outputs: [],\n    params: [{ name: "time", min: 2, max: 200, value: 20, log: true }],\n    // milliseconds per screen\n    create(sampleRate2) {\n      const capture = new Capture();\n      return Object.assign(\n        (inputs, params) => {\n          capture.push(inputs[0], Math.max(1, params[0] * sampleRate2 / 1e3 / FRAME_SIZE));\n        },\n        { take: () => capture.take() }\n      );\n    }\n  };\n\n  // src/core/modules/vca.ts\n  var vca = {\n    type: "vca",\n    inputs: ["in", "cv"],\n    outputs: ["out"],\n    params: [\n      { name: "gain", min: 0, max: 1, value: 1, smooth: true },\n      { name: "depth", min: 0, max: 1, value: 1, smooth: true }\n    ],\n    create() {\n      return (inputs, params, outputs) => {\n        outputs[0] = inputs[0] * clamp(params[0] + params[1] * inputs[1] / AUDIO_VOLTS, 0, 1);\n      };\n    }\n  };\n\n  // src/core/modules/vco.ts\n  function polyBlep(t, dt) {\n    if (t < dt) {\n      const x = t / dt;\n      return x + x - x * x - 1;\n    }\n    if (t > 1 - dt) {\n      const x = (t - 1) / dt;\n      return x * x + x + x + 1;\n    }\n    return 0;\n  }\n  var vco = {\n    type: "vco",\n    inputs: ["pitch"],\n    // 1 V per octave, added to freq\n    outputs: ["sine", "saw", "square"],\n    params: [{ name: "freq", min: 0.1, max: 8e3, value: 220, smooth: true, log: true, unit: "Hz" }],\n    create(sampleRate2) {\n      let phase = 0;\n      return (inputs, params, outputs) => {\n        const freq = clamp(params[0] * 2 ** inputs[0], 0, sampleRate2 * 0.45);\n        const dt = freq / sampleRate2;\n        outputs[0] = AUDIO_VOLTS * Math.sin(2 * Math.PI * phase);\n        outputs[1] = AUDIO_VOLTS * (2 * phase - 1 - polyBlep(phase, dt));\n        const square = (phase < 0.5 ? 1 : -1) + polyBlep(phase, dt) - polyBlep((phase + 0.5) % 1, dt);\n        outputs[2] = AUDIO_VOLTS * square;\n        phase += dt;\n        if (phase >= 1) phase -= 1;\n      };\n    }\n  };\n\n  // src/core/modules/index.ts\n  var moduleTypes = new Map([vco, vca, scope, out].map((m) => [m.type, m]));\n\n  // src/core/patch.ts\n  var SMOOTHING_SECONDS = 0.01;\n  var Patch = class {\n    sampleRate;\n    smoothing;\n    nodes = /* @__PURE__ */ new Map();\n    order = [];\n    speakers = [];\n    constructor(sampleRate2) {\n      this.sampleRate = sampleRate2;\n      this.smoothing = 1 - Math.exp(-1 / (SMOOTHING_SECONDS * sampleRate2));\n    }\n    apply(command) {\n      switch (command.op) {\n        case "add":\n          this.add(command.type, command.id);\n          break;\n        case "remove":\n          this.remove(command.id);\n          break;\n        case "patch":\n          this.connect(command.from, command.to);\n          break;\n        case "unpatch":\n          this.disconnect(command.to);\n          break;\n        case "set":\n          this.set(command.target, command.value);\n          break;\n      }\n    }\n    add(typeName, id) {\n      const type = moduleTypes.get(typeName);\n      if (!type) throw new Error(`Unknown module type "${typeName}"`);\n      if (!/^[a-z][a-z0-9]*$/.test(id) || this.nodes.has(id)) throw new Error(`Invalid or used name "${id}"`);\n      const params = Float64Array.from(type.params, (p) => p.value);\n      this.nodes.set(id, {\n        id,\n        type,\n        process: type.create(this.sampleRate),\n        inputs: new Float64Array(type.inputs.length),\n        outputs: new Float64Array(type.outputs.length),\n        params,\n        targets: params.slice(),\n        cables: type.inputs.map(() => null),\n        peaks: new Float64Array(type.outputs.length)\n      });\n      this.sort();\n    }\n    remove(id) {\n      const node = this.node(id);\n      this.nodes.delete(id);\n      for (const other of this.nodes.values()) {\n        other.cables = other.cables.map((c) => c?.node === node ? null : c);\n      }\n      this.sort();\n    }\n    /** An input takes one cable (a new one replaces it), an output can feed many. */\n    connect(from, to) {\n      const [source, output] = this.port(from, (t) => t.outputs, "output");\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = { node: source, output };\n      this.sort();\n    }\n    disconnect(to) {\n      const [target, input] = this.port(to, (t) => t.inputs, "input");\n      target.cables[input] = null;\n      this.sort();\n    }\n    set(target, value) {\n      const [node, index] = this.port(target, (t) => t.params.map((p) => p.name), "parameter");\n      const spec = node.type.params[index];\n      node.targets[index] = clamp(value, spec.min, spec.max);\n      if (!spec.smooth) node.params[index] = node.targets[index];\n    }\n    node(id) {\n      const node = this.nodes.get(id);\n      if (!node) throw new Error(`No module "${id}"`);\n      return node;\n    }\n    port(path, names, kind) {\n      const [id, name] = path.split(".");\n      const node = this.node(id);\n      const index = names(node.type).indexOf(name);\n      if (index < 0) throw new Error(`No ${kind} "${path}"`);\n      return [node, index];\n    }\n    /**\n     * Sources are processed before their targets. In a feedback loop one cable has to point backwards:\n     * it delivers the value of the previous sample, which is the promised delay of exactly one sample.\n     */\n    sort() {\n      const visited = /* @__PURE__ */ new Set();\n      const order = [];\n      const visit = (node) => {\n        if (visited.has(node)) return;\n        visited.add(node);\n        for (const cable of node.cables) if (cable) visit(cable.node);\n        order.push(node);\n      };\n      this.nodes.forEach(visit);\n      this.order = order;\n      this.speakers = order.filter((n) => n.type.type === "out");\n    }\n    /** Computes one sample and returns the speaker signal in volts. */\n    next() {\n      const order = this.order;\n      for (let n = 0; n < order.length; n++) {\n        const node = order[n];\n        for (let i = 0; i < node.cables.length; i++) {\n          const cable = node.cables[i];\n          node.inputs[i] = cable ? cable.node.outputs[cable.output] : 0;\n        }\n        const { params, targets } = node;\n        for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;\n        node.process(node.inputs, params, node.outputs);\n        const { outputs, peaks } = node;\n        for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));\n      }\n      let sum = 0;\n      for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];\n      return sum;\n    }\n    /** Peak volts per output ("vco1.saw") since the last call. */\n    readLevels() {\n      const levels = {};\n      for (const node of this.nodes.values()) {\n        node.type.outputs.forEach((name, i) => levels[`${node.id}.${name}`] = node.peaks[i]);\n        node.peaks.fill(0);\n      }\n      return levels;\n    }\n    /** New frames of the scopes, by module name. */\n    readScopes() {\n      const frames = {};\n      for (const node of this.nodes.values()) {\n        const frame = node.process.take?.();\n        if (frame) frames[node.id] = frame;\n      }\n      return frames;\n    }\n    modules() {\n      return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets] }));\n    }\n    /** All cables as [from, to], for display and later for files. */\n    cables() {\n      const list = [];\n      for (const node of this.nodes.values()) {\n        node.cables.forEach((c, i) => {\n          if (c) list.push([`${c.node.id}.${c.node.type.outputs[c.output]}`, `${node.id}.${node.type.inputs[i]}`]);\n        });\n      }\n      return list;\n    }\n    /** Commands that rebuild this patch. */\n    commands() {\n      const nodes = [...this.nodes.values()];\n      return [\n        ...nodes.map((n) => ({ op: "add", type: n.type.type, id: n.id })),\n        ...this.cables().map(([from, to]) => ({ op: "patch", from, to })),\n        ...nodes.flatMap((n) => n.type.params.map((p, i) => ({ op: "set", target: `${n.id}.${p.name}`, value: n.targets[i] })))\n      ];\n    }\n  };\n\n  // src/worklets/processor.ts\n  var SonorityProcessor = class extends AudioWorkletProcessor {\n    patch = new Patch(sampleRate);\n    samples = 0;\n    constructor() {\n      super();\n      this.port.onmessage = (event) => {\n        try {\n          this.patch.apply(event.data);\n        } catch (error) {\n          this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });\n        }\n      };\n    }\n    send(message) {\n      this.port.postMessage(message);\n    }\n    process(_inputs, outputs) {\n      const channels = outputs[0];\n      const left = channels[0];\n      for (let i = 0; i < left.length; i++) {\n        const volts = this.patch.next();\n        left[i] = volts / AUDIO_VOLTS;\n      }\n      for (let c = 1; c < channels.length; c++) channels[c].set(left);\n      this.samples += left.length;\n      if (this.samples >= sampleRate / 30) {\n        this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes() });\n        this.samples = 0;\n      }\n      return true;\n    }\n  };\n  registerProcessor("sonority", SonorityProcessor);\n})();\n'));
       } catch {
         throw new Error("This view does not allow the audio engine. Open the Sonority artifact or app, or the file in a browser.");
       }
@@ -317,56 +374,456 @@
       URL.revokeObjectURL(url);
     }
   }
-  async function createEngine() {
-    const created = new AudioContext();
+  async function createEngine(patch2, receive2) {
+    const context = new AudioContext();
     try {
-      const resumed = created.resume();
-      await loadWorklet(created);
+      const resumed = context.resume();
+      await loadWorklet(context);
       await resumed;
-      node = new AudioWorkletNode(created, "sonority", { numberOfInputs: 0, outputChannelCount: [2] });
-      node.port.onmessage = (event) => {
-        const m = event.data;
-        if (m.type === "error") return show("status", m.message);
-        meter.value = m.volts;
-        show("peak", `${m.volts.toFixed(2)} V`);
-      };
-      node.onprocessorerror = () => show("status", "The worklet stopped with an error.");
-      for (const command of patch.commands()) node.port.postMessage(command);
-      node.connect(created.destination);
-      context = created;
+      const node = new AudioWorkletNode(context, "sonority", { numberOfInputs: 0, outputChannelCount: [2] });
+      node.port.onmessage = (event) => receive2(event.data);
+      node.onprocessorerror = () => receive2({ type: "error", message: "The worklet stopped with an error." });
+      const send = (command) => node.port.postMessage(command);
+      patch2.commands().forEach(send);
+      node.connect(context.destination);
+      return { context, send };
     } catch (error) {
-      node = null;
-      await created.close();
+      await context.close();
       throw error;
     }
+  }
+
+  // src/core/geometry.ts
+  function cableCurve(a, b, swing2 = 1) {
+    const sag = (40 + 0.25 * Math.hypot(b.x - a.x, b.y - a.y)) * swing2;
+    return [a, { x: a.x, y: a.y + sag }, { x: b.x, y: b.y + sag }, b];
+  }
+  function pointAt([a, b, c, d], t) {
+    const u = 1 - t;
+    const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+    return {
+      x: k[0] * a.x + k[1] * b.x + k[2] * c.x + k[3] * d.x,
+      y: k[0] * a.y + k[1] * b.y + k[2] * c.y + k[3] * d.y
+    };
+  }
+  var sample = (curve, steps) => Array.from({ length: steps + 1 }, (_, i) => pointAt(curve, i / steps));
+  function length(curve, steps = 40) {
+    const p = sample(curve, steps);
+    return p.slice(1).reduce((sum, q, i) => sum + Math.hypot(q.x - p[i].x, q.y - p[i].y), 0);
+  }
+  function pointAtLength(curve, distance, steps = 40) {
+    const p = sample(curve, steps);
+    let rest = Math.max(0, distance);
+    for (let i = 1; i < p.length; i++) {
+      const part = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
+      if (rest <= part && part > 0) {
+        const f = rest / part;
+        return { x: p[i - 1].x + (p[i].x - p[i - 1].x) * f, y: p[i - 1].y + (p[i].y - p[i - 1].y) * f };
+      }
+      rest -= part;
+    }
+    return p[p.length - 1];
+  }
+  function distanceTo(curve, point, steps = 40) {
+    const p = sample(curve, steps);
+    let best = Infinity;
+    for (let i = 1; i < p.length; i++) {
+      const dx = p[i].x - p[i - 1].x;
+      const dy = p[i].y - p[i - 1].y;
+      const len = dx * dx + dy * dy;
+      const t = len ? Math.min(1, Math.max(0, ((point.x - p[i - 1].x) * dx + (point.y - p[i - 1].y) * dy) / len)) : 0;
+      best = Math.min(best, Math.hypot(point.x - p[i - 1].x - t * dx, point.y - p[i - 1].y - t * dy));
+    }
+    return best;
+  }
+  var SWING_MS = 900;
+  function swing(elapsedMs) {
+    if (elapsedMs < 0 || elapsedMs >= SWING_MS) return 1;
+    return 1 + 0.45 * (1 - elapsedMs / SWING_MS) ** 2 * Math.cos(elapsedMs / 60);
+  }
+
+  // src/ui/cables.ts
+  var SVG = "http://www.w3.org/2000/svg";
+  var PICK = 9;
+  var DOT_SPEED = 120;
+  function cableLayer(rack2, host) {
+    const svg = document.createElementNS(SVG, "svg");
+    svg.id = "cables";
+    rack2.append(svg);
+    const remove = document.createElement("button");
+    remove.id = "remove";
+    remove.textContent = "\xD7";
+    remove.title = "Remove cable";
+    remove.hidden = true;
+    rack2.append(remove);
+    let drag = null;
+    let selected = null;
+    const plugged = /* @__PURE__ */ new Map();
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const jack = (path2) => rack2.querySelector(`[data-jack="${path2}"]`);
+    const isOutput = (path2) => jack(path2)?.dataset.kind === "out";
+    const local = (x, y) => {
+      const box = rack2.getBoundingClientRect();
+      return { x: x - box.left, y: y - box.top };
+    };
+    const center = (path2) => {
+      const box = jack(path2).getBoundingClientRect();
+      return local(box.left + box.width / 2, box.top + box.height / 2);
+    };
+    const curveOf = (from, to, now) => cableCurve(center(from), center(to), still.matches ? 1 : swing(now - (plugged.get(to) ?? -1e9)));
+    function plug(a, b) {
+      if (isOutput(a) === isOutput(b)) return false;
+      const [from, to] = isOutput(a) ? [a, b] : [b, a];
+      host.connect(from, to);
+      plugged.set(to, performance.now());
+      return true;
+    }
+    function nearest(point) {
+      let best = null;
+      let distance = PICK;
+      for (const [from, to] of host.cables()) {
+        const d = distanceTo(curveOf(from, to, performance.now()), point);
+        if (d < distance) [best, distance] = [[from, to], d];
+      }
+      return best;
+    }
+    function begin(anchor, e, replug) {
+      const point = local(e.clientX, e.clientY);
+      drag = { anchor, pointer: point, start: point, moved: false, replug };
+      selected = null;
+      e.preventDefault();
+    }
+    rack2.addEventListener("pointerdown", (e) => {
+      const target = e.target;
+      const hit = target.closest("[data-jack]");
+      if (hit) {
+        const path2 = hit.dataset.jack;
+        if (drag && !drag.replug && plug(drag.anchor, path2)) return void (drag = null);
+        const used = host.cables().find(([, to2]) => to2 === path2);
+        if (used) {
+          host.disconnect(path2);
+          begin(used[0], e, true);
+        } else begin(path2, e, false);
+        return;
+      }
+      if (drag) return void (drag = null);
+      if (target.closest(".dial, button, input, select, label")) return;
+      const found = nearest(local(e.clientX, e.clientY));
+      selected = found ? found[1] : null;
+      if (!found) return;
+      const point = local(e.clientX, e.clientY);
+      const [from, to] = found;
+      const nearFrom = Math.hypot(point.x - center(from).x, point.y - center(from).y) < Math.hypot(point.x - center(to).x, point.y - center(to).y);
+      drag = { anchor: nearFrom ? to : from, pointer: point, start: point, moved: false, replug: false };
+      const grabbed = drag;
+      const watch = (move) => {
+        const p = local(move.clientX, move.clientY);
+        if (drag !== grabbed || Math.hypot(p.x - grabbed.start.x, p.y - grabbed.start.y) < 6) return;
+        host.disconnect(to);
+        grabbed.replug = true;
+        grabbed.moved = true;
+        selected = null;
+        done();
+      };
+      const done = () => {
+        removeEventListener("pointermove", watch);
+        removeEventListener("pointerup", release);
+      };
+      const release = () => {
+        if (drag === grabbed && !grabbed.replug) drag = null;
+        done();
+      };
+      addEventListener("pointermove", watch);
+      addEventListener("pointerup", release);
+      e.preventDefault();
+    });
+    addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      drag.pointer = local(e.clientX, e.clientY);
+      if (Math.hypot(drag.pointer.x - drag.start.x, drag.pointer.y - drag.start.y) > 6) drag.moved = true;
+    });
+    addEventListener("pointerup", (e) => {
+      if (!drag) return;
+      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-jack]");
+      if (hit && hit.dataset.jack !== drag.anchor) {
+        plug(drag.anchor, hit.dataset.jack);
+        drag = null;
+      } else if (drag.moved) drag = null;
+    });
+    const removeSelected = () => {
+      if (selected) host.disconnect(selected);
+      selected = null;
+    };
+    remove.addEventListener("click", removeSelected);
+    addEventListener("keydown", (e) => {
+      if (e.key === "Escape") drag = selected = null;
+      else if ((e.key === "Delete" || e.key === "Backspace") && selected) {
+        e.preventDefault();
+        removeSelected();
+      } else if ((e.key === "Enter" || e.key === " ") && document.activeElement instanceof HTMLElement) {
+        const path2 = document.activeElement.dataset.jack;
+        if (!path2) return;
+        e.preventDefault();
+        if (drag && plug(drag.anchor, path2)) drag = null;
+        else drag = { anchor: path2, pointer: center(path2), start: center(path2), moved: false, replug: false };
+      }
+    });
+    function element2(tag, attributes) {
+      const node = document.createElementNS(SVG, tag);
+      for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+      svg.append(node);
+      return node;
+    }
+    const path = ([a, b, c, d]) => `M${a.x} ${a.y}C${b.x} ${b.y} ${c.x} ${c.y} ${d.x} ${d.y}`;
+    function draw(now, running) {
+      svg.replaceChildren();
+      remove.hidden = true;
+      const levels2 = host.levels();
+      const outputs = [...rack2.querySelectorAll('[data-kind="out"]')].map((j) => j.dataset.jack);
+      for (const [from, to] of host.cables()) {
+        const curve = curveOf(from, to, now);
+        const color = `var(--cable${outputs.indexOf(from) % 5})`;
+        const chosen = selected === to;
+        element2("path", { d: path(curve), class: chosen ? "cable selected" : "cable", stroke: color });
+        for (const end of [curve[0], curve[3]]) element2("circle", { cx: end.x, cy: end.y, r: 6, fill: color });
+        const volts = Math.min(5, levels2[from] ?? 0);
+        if (running && volts > 0.05) {
+          const total = length(curve);
+          const dot = pointAtLength(curve, still.matches ? total / 2 : now / 1e3 * DOT_SPEED % total);
+          element2("circle", { cx: dot.x, cy: dot.y, r: 2 + volts * 0.8, class: "dot" });
+        }
+        if (chosen) {
+          const middle = pointAt(curve, 0.5);
+          remove.hidden = false;
+          remove.style.left = `${middle.x}px`;
+          remove.style.top = `${middle.y}px`;
+        }
+      }
+      if (drag && jack(drag.anchor)) {
+        const curve = cableCurve(center(drag.anchor), drag.pointer);
+        element2("path", { d: path(curve), class: "cable loose" });
+      }
+    }
+    return { draw };
+  }
+
+  // src/core/scale.ts
+  function fromPosition(spec, position) {
+    const p = clamp(position, 0, 1);
+    return spec.log ? spec.min * (spec.max / spec.min) ** p : spec.min + (spec.max - spec.min) * p;
+  }
+  function toPosition(spec, value) {
+    const v = clamp(value, spec.min, spec.max);
+    return spec.log ? Math.log(v / spec.min) / Math.log(spec.max / spec.min) : (v - spec.min) / (spec.max - spec.min);
+  }
+
+  // src/ui/knob.ts
+  function format(spec, value) {
+    if (spec.name === "time") return `${value.toFixed(value < 10 ? 1 : 0)} ms`;
+    if (spec.unit === "Hz") return `${value.toFixed(value < 100 ? 1 : 0)} Hz`;
+    return `${Math.round(value * 100)} %`;
+  }
+  function knob(spec, value, change) {
+    const root = document.createElement("div");
+    root.className = "knob";
+    const dial = document.createElement("div");
+    dial.className = "dial";
+    dial.tabIndex = 0;
+    dial.setAttribute("role", "slider");
+    dial.setAttribute("aria-label", spec.name);
+    dial.setAttribute("aria-valuemin", String(spec.min));
+    dial.setAttribute("aria-valuemax", String(spec.max));
+    const name = document.createElement("span");
+    name.textContent = spec.name;
+    const output = document.createElement("output");
+    root.append(name, dial, output);
+    let position = toPosition(spec, value);
+    const show = (v) => {
+      dial.style.setProperty("--turn", `${-135 + 270 * position}deg`);
+      dial.setAttribute("aria-valuenow", v.toFixed(2));
+      dial.setAttribute("aria-valuetext", format(spec, v));
+      output.textContent = format(spec, v);
+    };
+    const move = (to) => {
+      position = Math.min(1, Math.max(0, to));
+      const v = fromPosition(spec, position);
+      show(v);
+      change(v);
+    };
+    show(value);
+    let lastY = 0;
+    dial.addEventListener("pointerdown", (e) => {
+      lastY = e.clientY;
+      dial.setPointerCapture(e.pointerId);
+      dial.focus();
+      e.preventDefault();
+    });
+    dial.addEventListener("pointermove", (e) => {
+      if (!dial.hasPointerCapture(e.pointerId)) return;
+      move(position + (lastY - e.clientY) / (e.shiftKey ? 1200 : 180));
+      lastY = e.clientY;
+    });
+    dial.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      move(position - Math.sign(e.deltaY) * (e.shiftKey ? 4e-3 : 0.02));
+    }, { passive: false });
+    dial.addEventListener("keydown", (e) => {
+      const step = { ArrowUp: 0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowLeft: -0.01, PageUp: 0.1, PageDown: -0.1 }[e.key];
+      if (step === void 0) return;
+      e.preventDefault();
+      move(position + step);
+    });
+    dial.addEventListener("dblclick", () => move(toPosition(spec, spec.value)));
+    return root;
+  }
+
+  // src/ui/main.ts
+  var byId = (id) => document.getElementById(id);
+  var button = byId("power");
+  var modern = byId("modern");
+  var rack = byId("rack");
+  var patch = new Patch(48e3);
+  var engine = null;
+  var playing = false;
+  var busy = false;
+  var levels = {};
+  var screens = /* @__PURE__ */ new Map();
+  var meters = /* @__PURE__ */ new Map();
+  function run(command) {
+    patch.apply(command);
+    engine?.send(command);
+  }
+  var status = (text) => byId("status").textContent = text;
+  function element(tag, className = "", text = "") {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+  function jacks(id, names, kind) {
+    const row = element("div", `jacks ${kind}`);
+    for (const name of names) {
+      const jack = element("button", "jack");
+      jack.type = "button";
+      jack.dataset.jack = `${id}.${name}`;
+      jack.dataset.kind = kind;
+      jack.setAttribute("aria-label", `${id} ${kind === "in" ? "input" : "output"} ${name}`);
+      const label = element("span", "port", name);
+      label.append(jack);
+      row.append(label);
+    }
+    return row;
+  }
+  function buildRack() {
+    const rows = [element("div", "row"), element("div", "row")];
+    for (const { id, type, values } of patch.modules()) {
+      const panel = element("section", `panel ${type.type}`);
+      panel.append(element("h2", "", id));
+      if (type.type === "scope") {
+        const canvas = element("canvas");
+        canvas.width = 440;
+        canvas.height = 220;
+        screens.set(id, { canvas, frame: null });
+        panel.append(canvas);
+      }
+      const knobs = element("div", "knobs");
+      type.params.forEach((spec, i) => {
+        if (!spec.hidden) knobs.append(knob(spec, values[i], (value) => run({ op: "set", target: `${id}.${spec.name}`, value })));
+      });
+      panel.append(knobs);
+      if (type.type === "out") {
+        const meter = element("meter");
+        meter.max = 5;
+        meter.setAttribute("aria-label", "level");
+        meters.set(id, meter);
+        panel.append(meter);
+      }
+      panel.append(jacks(id, type.inputs, "in"));
+      if (type.type !== "out") panel.append(jacks(id, type.outputs, "out"));
+      rows[type.type === "vco" ? 0 : 1].append(panel);
+    }
+    rack.prepend(...rows);
+  }
+  function receive(message) {
+    if (message.type === "error") return void status(message.message);
+    levels = message.levels;
+    for (const [id, frame] of Object.entries(message.scopes)) {
+      const screen = screens.get(id);
+      if (screen) screen.frame = frame;
+    }
+    for (const [id, meter] of meters) meter.value = levels[`${id}.speaker`] ?? 0;
+  }
+  function drawScope({ canvas, frame }) {
+    const g = canvas.getContext("2d");
+    const style = getComputedStyle(canvas);
+    const { width, height } = canvas;
+    g.clearRect(0, 0, width, height);
+    g.lineWidth = 1;
+    g.strokeStyle = style.getPropertyValue("--grid");
+    g.beginPath();
+    for (let x = 1; x < 8; x++) g.rect(x * width / 8, 0, 0, height);
+    for (const volts of [-5, 0, 5]) g.rect(0, height / 2 - volts * height / 12, width, 0);
+    g.stroke();
+    if (!frame) return;
+    g.lineWidth = 3;
+    g.strokeStyle = style.getPropertyValue("--trace");
+    g.beginPath();
+    frame.forEach((v, i) => g.lineTo(i / (frame.length - 1) * width, height / 2 - v * height / 12));
+    g.stroke();
   }
   button.addEventListener("click", async () => {
     if (busy) return;
     busy = true;
     try {
-      if (!context) await createEngine();
-      await context.resume();
+      engine ??= await createEngine(patch, receive);
+      await engine.context.resume();
       playing = !playing;
-      set("out1.on", playing ? 1 : 0);
+      for (const { id, type } of patch.modules()) {
+        if (type.type === "out") run({ op: "set", target: `${id}.on`, value: playing ? 1 : 0 });
+      }
       button.textContent = playing ? "Stop" : "Start";
       button.setAttribute("aria-pressed", String(playing));
-      show("status", playing ? "Playing" : "Stopped");
+      status(playing ? "Playing" : "Stopped");
     } catch (error) {
-      show("status", error instanceof Error ? error.message : String(error));
+      status(error instanceof Error ? error.message : String(error));
     } finally {
       busy = false;
     }
   });
-  for (const [type, id] of [["vco", "vco1"], ["vco", "vco2"], ["vca", "vca1"], ["out", "out1"]]) {
+  for (const [type, id] of [["vco", "vco1"], ["vco", "vco2"], ["vca", "vca1"], ["scope", "scope1"], ["out", "out1"]]) {
     run({ op: "add", type, id });
   }
+  run({ op: "set", target: "vco2.freq", value: 5 });
+  run({ op: "set", target: "vca1.gain", value: 0.6 });
+  run({ op: "set", target: "vca1.depth", value: 0.4 });
+  run({ op: "patch", from: "vco1.sine", to: "vca1.in" });
   run({ op: "patch", from: "vca1.out", to: "out1.in" });
-  freq.value = String(freqToSlider(220));
-  meter.max = AUDIO_VOLTS;
-  updateControls();
-  updateCables();
-  for (const input of [freq, volume, rate]) input.addEventListener("input", updateControls);
-  for (const input of [wave, tremolo]) input.addEventListener("change", updateCables);
+  run({ op: "patch", from: "vca1.out", to: "scope1.in" });
+  buildRack();
+  var layer = cableLayer(rack, {
+    cables: () => patch.cables(),
+    levels: () => levels,
+    connect: (from, to) => run({ op: "patch", from, to }),
+    disconnect: (to) => run({ op: "unpatch", to })
+  });
+  requestAnimationFrame(function tick(now) {
+    layer.draw(now, engine !== null);
+    screens.forEach(drawScope);
+    requestAnimationFrame(tick);
+  });
+  try {
+    modern.checked = localStorage.getItem("sonority.modern") === "1";
+  } catch {
+  }
+  var look = () => document.body.classList.toggle("modern", modern.checked);
+  look();
+  modern.addEventListener("change", () => {
+    look();
+    try {
+      localStorage.setItem("sonority.modern", modern.checked ? "1" : "0");
+    } catch {
+    }
+  });
   var claude = window.claude;
   if (typeof claude?.use === "function") claude.use("desktop").then(async (desktop) => {
     if (await desktop?.install?.state() !== "available") return;

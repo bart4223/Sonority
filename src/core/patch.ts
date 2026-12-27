@@ -21,6 +21,8 @@ type Node = {
   targets: Float64Array;
   /** Per input: where the cable comes from. */
   cables: ({ node: Node; output: number } | null)[];
+  /** Highest absolute value per output since the last readLevels(). */
+  peaks: Float64Array;
 };
 
 const SMOOTHING_SECONDS = 0.01;
@@ -61,6 +63,7 @@ export class Patch {
       params,
       targets: params.slice(),
       cables: type.inputs.map(() => null),
+      peaks: new Float64Array(type.outputs.length),
     });
     this.sort();
   }
@@ -139,10 +142,36 @@ export class Patch {
       const { params, targets } = node;
       for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;
       node.process(node.inputs, params, node.outputs);
+      const { outputs, peaks } = node;
+      for (let o = 0; o < outputs.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(outputs[o]));
     }
     let sum = 0;
     for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0];
     return sum;
+  }
+
+  /** Peak volts per output ("vco1.saw") since the last call. */
+  readLevels(): Record<string, number> {
+    const levels: Record<string, number> = {};
+    for (const node of this.nodes.values()) {
+      node.type.outputs.forEach((name, i) => (levels[`${node.id}.${name}`] = node.peaks[i]));
+      node.peaks.fill(0);
+    }
+    return levels;
+  }
+
+  /** New frames of the scopes, by module name. */
+  readScopes(): Record<string, Float32Array> {
+    const frames: Record<string, Float32Array> = {};
+    for (const node of this.nodes.values()) {
+      const frame = node.process.take?.();
+      if (frame) frames[node.id] = frame;
+    }
+    return frames;
+  }
+
+  modules(): { id: string; type: ModuleType; values: number[] }[] {
+    return [...this.nodes.values()].map((n) => ({ id: n.id, type: n.type, values: [...n.targets] }));
   }
 
   /** All cables as [from, to], for display and later for files. */

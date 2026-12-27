@@ -10,7 +10,6 @@ declare function registerProcessor(name: string, ctor: new () => AudioWorkletPro
 
 class SonorityProcessor extends AudioWorkletProcessor {
   private readonly patch = new Patch(sampleRate);
-  private peak = 0;
   private samples = 0;
 
   constructor() {
@@ -34,13 +33,11 @@ class SonorityProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < left.length; i++) {
       const volts = this.patch.next();
       left[i] = volts / AUDIO_VOLTS;
-      this.peak = Math.max(this.peak, Math.abs(volts));
     }
     for (let c = 1; c < channels.length; c++) channels[c].set(left);
     this.samples += left.length;
-    if (this.samples >= sampleRate / 10) {
-      this.send({ type: "peak", volts: this.peak });
-      this.peak = 0;
+    if (this.samples >= sampleRate / 30) {
+      this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes() });
       this.samples = 0;
     }
     return true;
