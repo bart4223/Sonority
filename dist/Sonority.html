@@ -1428,6 +1428,88 @@
         ["reverb1.out", "out1.in"],
         ["reverb1.out", "scope1.in"]
       ]
+    ),
+    sample2(
+      "lead",
+      "Solo lead",
+      [
+        { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.09 } },
+        adsr2("adsr1", 0.01, 0.2, 0.8, 0.25),
+        vco2("vco1", 261.6),
+        // C4
+        vcf2(1800, 0.45, 0.25),
+        vca2("vca1", 0, 1),
+        delay2(0.36, 0.4, 0.3),
+        reverb2(0.6, 0.4, 0.2),
+        scope2(10),
+        out2("out1", 0.2)
+      ],
+      [
+        ["keys1.pitch", "vco1.pitch"],
+        ["keys1.gate", "adsr1.gate"],
+        ["vco1.square", "vcf1.in"],
+        ["adsr1.env", "vcf1.cutoff"],
+        ["vcf1.low", "vca1.in"],
+        ["adsr1.env", "vca1.cv"],
+        ["vca1.out", "delay1.in"],
+        ["delay1.out", "reverb1.in"],
+        ["reverb1.out", "out1.in"],
+        ["reverb1.out", "scope1.in"]
+      ]
+    ),
+    sample2(
+      "keybass",
+      "Key bass",
+      [
+        { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0 } },
+        adsr2("adsr1", 2e-3, 0.18, 0.35, 0.08),
+        vco2("vco1", 65.41),
+        // C2
+        vcf2(180, 0.5, 0.7),
+        vca2("vca1", 0, 1),
+        scope2(50),
+        out2("out1", 0.4)
+      ],
+      [
+        ["keys1.pitch", "vco1.pitch"],
+        ["keys1.gate", "adsr1.gate"],
+        ["vco1.saw", "vcf1.in"],
+        ["adsr1.env", "vcf1.cutoff"],
+        ["vcf1.low", "vca1.in"],
+        ["adsr1.env", "vca1.cv"],
+        ["vca1.out", "out1.in"],
+        ["vca1.out", "scope1.in"]
+      ]
+    ),
+    sample2(
+      "pad",
+      "Soft pad",
+      [
+        { id: "keys1", type: "keys", knobs: { octave: 0, glide: 0.15 } },
+        adsr2("adsr1", 0.6, 1, 0.8, 2.5),
+        vco2("vco1", 130.8),
+        vco2("vco2", 131.6),
+        // slightly out of tune, so that the two beat against each other
+        mixer2(0.5, 0.5, 0, 0),
+        vcf2(900, 0.2, 0),
+        vca2("vca1", 0, 1),
+        reverb2(0.92, 0.45, 0.5),
+        scope2(30),
+        out2("out1", 0.3)
+      ],
+      [
+        ["keys1.pitch", "vco1.pitch"],
+        ["keys1.pitch", "vco2.pitch"],
+        ["keys1.gate", "adsr1.gate"],
+        ["vco1.saw", "mixer1.in1"],
+        ["vco2.saw", "mixer1.in2"],
+        ["mixer1.out", "vcf1.in"],
+        ["vcf1.low", "vca1.in"],
+        ["adsr1.env", "vca1.cv"],
+        ["vca1.out", "reverb1.in"],
+        ["reverb1.out", "out1.in"],
+        ["reverb1.out", "scope1.in"]
+      ]
     )
   ];
 

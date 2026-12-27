@@ -42,6 +42,13 @@
   .cell.beat { background:color-mix(in srgb, var(--line) 45%, var(--panel)); }
   .cell.now { box-shadow:inset 0 0 0 2px var(--accent); }
   .cell[aria-pressed=true] { background:var(--trace); }
+  .piano { position:relative; height:96px; margin-bottom:8px; align-self:center; touch-action:none; }
+  .piano button { position:absolute; top:0; display:flex; align-items:flex-end; justify-content:center; padding:0 0 3px; font-size:10px; border:1px solid #333; border-radius:0 0 4px 4px; }
+  .piano .white { width:24px; height:96px; background:#fff; color:#555; }
+  .piano .black { width:16px; height:58px; z-index:1; background:#222; color:#ccc; }
+  body.modern .piano button { border-radius:0 0 5px 5px; }
+  .piano button.down, body.modern .piano button.down { background:var(--accent); color:#fff; }
+  .hint { align-self:center; margin:0 0 8px; color:var(--muted); font-size:11px; }
   .knobs { display:flex; justify-content:center; gap:14px; margin-bottom:10px; }
   .knob { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:52px; }
   .knob span { color:var(--muted); }
@@ -103,11 +110,15 @@
   <h1>Sonority</h1>
   <div class="group" role="group" aria-label="Play">
     <button id="power" type="button" aria-pressed="false">Start</button>
+    <button id="record" type="button" aria-pressed="false">Record</button>
+    <button id="keep" type="button" hidden>Save recording</button>
+    <button id="midi" type="button" title="Connect a MIDI keyboard">MIDI</button>
   </div>
   <div class="group" role="group" aria-label="Add module">
     <span class="caption">Add</span>
     <button type="button" data-add="clock">Clock</button>
     <button type="button" data-add="seq">Sequencer</button>
+    <button type="button" data-add="keys">Keyboard</button>
     <button type="button" data-add="adsr">ADSR</button>
     <button type="button" data-add="lfo">LFO</button>
     <button type="button" data-add="vco">VCO</button>

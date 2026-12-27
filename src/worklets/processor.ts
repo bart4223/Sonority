@@ -11,12 +11,17 @@ declare function registerProcessor(name: string, ctor: new () => AudioWorkletPro
 class SonorityProcessor extends AudioWorkletProcessor {
   private readonly patch = new Patch(sampleRate);
   private samples = 0;
+  /** Filled while recording and sent when full, nothing is allocated per sample. */
+  private readonly tape = new Float32Array(8192);
+  private recorded = 0;
+  private recording = false;
 
   constructor() {
     super();
     this.port.onmessage = (event: MessageEvent<ToWorklet>) => {
       try {
-        this.patch.apply(event.data);
+        if (event.data.op === "record") this.record(event.data.on);
+        else this.patch.apply(event.data);
       } catch (error) {
         this.send({ type: "error", message: error instanceof Error ? error.message : String(error) });
       }
@@ -27,12 +32,30 @@ class SonorityProcessor extends AudioWorkletProcessor {
     this.port.postMessage(message);
   }
 
+  private record(on: boolean): void {
+    if (!on) {
+      this.sendTape();
+      this.send({ type: "recorded" });
+    }
+    this.recording = on;
+    this.recorded = 0;
+  }
+
+  private sendTape(): void {
+    if (this.recorded) this.send({ type: "audio", samples: this.tape.slice(0, this.recorded) });
+    this.recorded = 0;
+  }
+
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const channels = outputs[0];
     const left = channels[0];
     for (let i = 0; i < left.length; i++) {
       const volts = this.patch.next();
       left[i] = volts / AUDIO_VOLTS;
+      if (this.recording) {
+        this.tape[this.recorded++] = left[i];
+        if (this.recorded === this.tape.length) this.sendTape();
+      }
     }
     for (let c = 1; c < channels.length; c++) channels[c].set(left);
     this.samples += left.length;

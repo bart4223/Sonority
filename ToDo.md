@@ -62,6 +62,7 @@ Question: can it play a sequence on its own?
 - [x] Keyboard module, played with mouse and computer keyboard
 - [x] MIDI input (dist/Sonority.html in Chrome; probably blocked in the artifact)
 - [x] Recording to WAV (in the artifact inside a ZIP)
+- [x] Keyboard samples: solo lead, key bass, soft pad
 
 ## Phase 9 – Quantizer and curve
 - [ ] Quantizer: snaps a voltage to the notes of a scale
