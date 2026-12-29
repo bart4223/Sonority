@@ -79,5 +79,10 @@ Question: can it play a sequence on its own?
 - [x] Sound clips for the phases you can hear
 - [x] `tools/make_gifs.py` and `tools/make_sounds.ts` kept in the project
 
+## Extras after Phase 11
+- [x] Recording as MP3
+- [x] Undo and redo
+- [x] New: empty rack
+
 ## Direction
 Sonority is meant as an instrument to play. The lab was the starting point.

@@ -28,6 +28,11 @@ export type Host = {
   /** Without a value: the other of on and off. Returns what happened. */
   record(on?: boolean): Promise<string> | string;
   format(format: "wav" | "mp3"): string;
+  /** Returns what happened. */
+  /** An empty rack. False if the user keeps what is there. */
+  fresh(): Promise<boolean> | boolean;
+  undo(): string;
+  redo(): string;
   midi(): Promise<string> | string;
 };
 
@@ -191,6 +196,9 @@ export const commands: Entry[] = [
       return [`Dark mode: ${host.dark(wanted as DarkMode | undefined)}`];
     },
   },
+  { name: "new", args: [], required: 0, usage: "new", help: "Start with an empty rack", async run(_, host) { return [(await host.fresh()) ? "Empty rack" : "Not cleared"]; } },
+  { name: "undo", args: [], required: 0, usage: "undo", help: "Take back the last change", run(_, host) { return [host.undo()]; } },
+  { name: "redo", args: [], required: 0, usage: "redo", help: "Do it again", run(_, host) { return [host.redo()]; } },
   { name: "save", args: ["name"], required: 0, usage: "save [name]", help: "Save the patch as a JSON file", async run([name], host) { return [await host.save(name)]; } },
   { name: "load", args: [], required: 0, usage: "load", help: "Load a patch file", run(_, host) { host.load(); return ["Choose a patch file"]; } },
   {
@@ -222,7 +230,7 @@ export const commands: Entry[] = [
       return [...commands.map((c) => `${c.usage.padEnd(width)}  ${c.help}`), "Tab completes, ↑ and ↓ repeat earlier lines"];
     },
   },
-  { name: "clear", args: [], required: 0, usage: "clear", help: "Empty the console", run: () => [] },
+  { name: "clear", args: [], required: 0, usage: "clear", help: "Empty the console (new empties the rack)", run: () => [] },
 ];
 
 function lookup(name: string): Entry {

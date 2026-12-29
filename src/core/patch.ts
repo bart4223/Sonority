@@ -12,7 +12,9 @@ export type Command =
   | { op: "set"; target: string; value: number }
   | { op: "step"; id: string; step: number; value: number }
   | { op: "note"; id: string; note: number; on: boolean }
-  | { op: "formula"; id: string; text: string };
+  | { op: "formula"; id: string; text: string }
+  /** The modules in this order, as after undoing a removal. */
+  | { op: "order"; ids: string[] };
 
 type Node = {
   id: string;
@@ -55,6 +57,7 @@ export class Patch {
       case "set": this.set(command.target, command.value); break;
       case "step": this.setStep(command.id, command.step, command.value); break;
       case "formula": this.setText(command.id, command.text); break;
+      case "order": this.reorder(command.ids); break;
       case "note": this.node(command.id).voices[0].note?.(command.note, command.on); break;
     }
   }
@@ -85,6 +88,15 @@ export class Patch {
     this.nodes.delete(id);
     for (const other of this.nodes.values()) {
       other.cables = other.cables.map((c) => (c?.node === node ? null : c));
+    }
+    this.sort();
+  }
+
+  private reorder(ids: string[]): void {
+    const nodes = ids.map((id) => this.node(id));
+    for (const node of nodes) {
+      this.nodes.delete(node.id);
+      this.nodes.set(node.id, node);
     }
     this.sort();
   }

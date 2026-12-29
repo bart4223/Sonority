@@ -148,6 +148,11 @@
     <button type="button" data-add="scope">Scope</button>
     <button type="button" data-add="out">Out</button>
   </div>
+  <div class="group" role="group" aria-label="Edit">
+    <span class="caption">Edit</span>
+    <button id="undo" type="button" title="Ctrl+Z or ⌘Z" disabled>Undo</button>
+    <button id="redo" type="button" title="Ctrl+Shift+Z, Ctrl+Y or ⇧⌘Z" disabled>Redo</button>
+  </div>
   <div class="group" role="group" aria-label="Layout">
     <span class="caption">Layout</span>
     <button id="arrange" type="button">Arrange</button>
@@ -159,6 +164,7 @@
   </div>
   <div class="group" role="group" aria-label="Patch">
     <span class="caption">Patch</span>
+    <button id="new" type="button" title="Empty rack">New</button>
     <select id="sample" aria-label="Sample patches"><option value="">Samples…</option></select>
     <button id="save" type="button">Save</button>
     <button id="load" type="button">Load</button>

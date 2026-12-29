@@ -14,6 +14,7 @@ import { encodeWav } from "../core/wav.ts";
 import { encodeMp3 } from "../core/mp3.ts";
 import { checkPatch, stringify, toCommands, toFile, type PatchFile } from "../core/patchfile.ts";
 import { samples } from "../core/samples.ts";
+import { changes, History } from "../core/history.ts";
 import type { DarkMode } from "../core/console.ts";
 import { knob } from "./knob.ts";
 import { panelLayout } from "./panels.ts";
@@ -506,6 +507,9 @@ const terminal = consoleView(shell, {
   dark: (mode) => setDark(mode),
   record,
   format: setFormat,
+  fresh: newPatch,
+  undo: () => step("undo"),
+  redo: () => step("redo"),
   midi: connectMidi,
   save,
   load: () => picker.click(),
@@ -614,6 +618,17 @@ function loadSample(id: string): Promise<boolean> {
   return replace(samples.find((s) => s.id === id)!.file);
 }
 
+// also a function declaration, for the console
+async function newPatch(): Promise<boolean> {
+  const done = await replace({ sonority: 1, name: "New patch", modules: [], cables: [] });
+  if (done) {
+    player.releaseAll();
+    status("Empty rack");
+  }
+  return done;
+}
+byId("new").addEventListener("click", () => void newPatch());
+
 async function save(name?: string): Promise<string> {
   if (name) patchName = name;
   const filename = `${fileName()}.json`;
@@ -684,6 +699,61 @@ restore.addEventListener("change", () => {
     localStorage.setItem("sonority.restore", restore.checked ? "1" : "0");
   } catch {}
 });
+// Undo and redo: every change of the rack, also loading another patch.
+const history = new History(stringify(current()));
+const undoButton = byId<HTMLButtonElement>("undo");
+const redoButton = byId<HTMLButtonElement>("redo");
+
+/** While the mouse or a finger is down, a knob or a module is still on its way. */
+let held = false;
+addEventListener("pointerdown", () => (held = true), true);
+addEventListener("pointerup", () => (held = false), true);
+addEventListener("pointercancel", () => (held = false), true);
+addEventListener("blur", () => (held = false));
+
+function showHistory(): void {
+  undoButton.disabled = !history.canUndo;
+  redoButton.disabled = !history.canRedo;
+}
+setInterval(() => {
+  if (!held) history.watch(stringify(current()));
+  showHistory();
+}, 400);
+
+function step(direction: "undo" | "redo"): string {
+  const text = history[direction](stringify(current()));
+  const { file } = checkPatch(text ?? "");
+  if (!file) {
+    const nothing = `Nothing to ${direction}`;
+    status(nothing);
+    return nothing;
+  }
+  const commands = changes(current(), file);
+  if (commands.some((c) => c.op === "remove")) player.releaseAll();
+  for (const command of commands) {
+    run(command);
+    if (command.op === "add" && command.type === "out") run({ op: "set", target: `${command.id}.on`, value: playing ? 1 : 0 });
+  }
+  patchName = file.name;
+  layout.restore(new Map(file.modules.flatMap((m) => (m.at ? [[m.id, { x: m.at[0], y: m.at[1] }] as const] : []))));
+  rebuildRack();
+  layout.setFill(fill.checked);
+  showHistory();
+  const done = direction === "undo" ? "Undone" : "Done again";
+  status(done);
+  return done;
+}
+undoButton.addEventListener("click", () => step("undo"));
+redoButton.addEventListener("click", () => step("redo"));
+addEventListener("keydown", (e) => {
+  // in text fields the keys undo the typing
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || typing(e.target) || question.open) return;
+  const key = e.key.toLowerCase();
+  if (key !== "z" && key !== "y") return;
+  e.preventDefault();
+  step(key === "y" || e.shiftKey ? "redo" : "undo");
+});
+
 /** Keeps the last patch, also while restoring is switched off. */
 function keep(): void {
   editor.sync();

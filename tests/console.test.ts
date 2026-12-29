@@ -22,6 +22,12 @@ function rig() {
     edit: () => void log.push("edit"),
     record: (on) => `record ${on}`,
     format: (format) => `format ${format}`,
+    fresh: () => {
+      log.push("new");
+      return true;
+    },
+    undo: () => "Undone",
+    redo: () => "Done again",
     midi: () => "no keyboard",
     dark: (mode) => {
       log.push(`dark ${mode}`);
@@ -114,4 +120,10 @@ test("files, samples and editor reach the app", async () => {
   assert.match((await run("sample bas")).lines[0], /did you mean "bass"/);
   assert.ok((await run("sample")).lines.some((l) => l.startsWith("siren")));
   assert.deepEqual(complete("sample ar", patch).candidates, ["arpeggio"]);
+});
+
+test("new asks the app for an empty rack", async () => {
+  const { log, run } = rig();
+  assert.deepEqual((await run("new")).lines, ["Empty rack"]);
+  assert.deepEqual(log, ["new"]);
 });

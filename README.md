@@ -60,6 +60,8 @@ Console: `record [on|off|wav|mp3]`, `midi`.
 - Add modules with the buttons at the top, remove them with the × in their title (their cables go too)
 - Move modules by their title (or with the arrow keys), **Arrange** tidies up along the signal flow
 - Knobs: drag up and down, Shift for fine, mouse wheel, arrow keys, double click to reset
+- **Undo** and **Redo** (Ctrl+Z / ⌘Z, with Shift to redo, or Ctrl+Y) take back changes of the rack, also
+  loading another patch, up to 100 steps. The sound goes on. Console: `undo`, `redo`
 
 ### Rack
 All modules have the same height, as in a Eurorack.
@@ -129,6 +131,7 @@ x runs from 0 to 2π.
 The waveform has no band limit: jumps and high terms cause aliasing at high notes.
 
 ## Patches
+- **New** starts with an empty rack; **Undo** brings the old one back
 - **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
   Acid line, Wind, Drum beat, Echo melody, Little band,
   Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes, Mino, Chord pad, Chord organ
@@ -140,7 +143,7 @@ The waveform has no band limit: jumps and high terms cause aliasing at high note
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)
 - Before unsaved changes are replaced (sample, file, or another patch in the editor), the app asks:
   **Cancel**, **Discard** or **Save first**
-- Console: `save [name]`, `load`, `sample [name]`, `edit`
+- Console: `new`, `save [name]`, `load`, `sample [name]`, `edit` (`clear` only empties the console)
 
 ```json
 { "sonority": 1, "name": "Beep",
