@@ -1,4 +1,5 @@
 // The console: one table of commands is the source for running, help, completion and suggestions.
+import { helpLines, moduleHelp } from "./modulehelp.ts";
 import type { Command, Patch } from "./patch.ts";
 import type { ParamSpec } from "./module.ts";
 import { moduleTypes } from "./modules/index.ts";
@@ -220,9 +221,12 @@ export const commands: Entry[] = [
   { name: "midi", args: [], required: 0, usage: "midi", help: "Connect a MIDI keyboard", async run(_, host) { return [await host.midi()]; } },
   { name: "edit", args: [], required: 0, usage: "edit", help: "Open the patch editor", run(_, host) { host.edit(); return []; } },
   {
-    name: "help", args: ["command"], required: 0, usage: "help [command]", help: "Show this help",
-    run([name]) {
+    name: "help", args: ["command"], required: 0, usage: "help [command|module]", help: "Show this help or explain a module",
+    run([name], host) {
       if (name) {
+        // "vco" or the name of a module in the rack
+        const type = moduleHelp[name] ? name : host.patch.modules().find((m) => m.id === name)?.type.type;
+        if (type) return helpLines(type);
         const entry = lookup(name);
         return [`${entry.usage}   ${entry.help}`];
       }

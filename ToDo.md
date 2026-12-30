@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–11 done
+# Sonority – ToDo (Bart4223) · Phases 0–11 done, 12–13 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -62,7 +62,6 @@ Question: can it play a sequence on its own?
 - [x] Keyboard module, played with mouse and computer keyboard
 - [x] MIDI input (dist/Sonority.html in Chrome; probably blocked in the artifact)
 - [x] Recording to WAV (in the artifact inside a ZIP)
-- [x] Recording as MP3, added later
 - [x] Keyboard samples: solo lead, key bass, soft pad
 
 ## Phase 9 – Quantizer and curve (done)
@@ -84,6 +83,23 @@ Question: can it play a sequence on its own?
 - [x] Undo and redo
 - [x] New: empty rack
 - [x] Help for the modules
+
+## Phase 12 – Drum machine  (planned)
+Question: is a beat quicker to build than with noise and envelopes?
+- [ ] Module "Drums": kick, snare, closed and open hi-hat, synthesized (no samples)
+- [ ] Pattern grid, 4 rows and 16 steps
+- [ ] Input `clock`, output `mix` and one output per instrument
+- [ ] Knobs: level per instrument, pitch and decay of the kick
+- [ ] Pattern readable in the patch file (`x...x...`), undo and module help
+- [ ] New sample with drums
+
+## Phase 13 – Stereo  (planned)
+Question: does the sound get wider without making patching harder?
+- [ ] Out with a left and a right input; one cable alone plays on both sides, so old patches sound as before
+- [ ] Pan module, position also set by a voltage
+- [ ] Stereo for delay (ping-pong) and reverb
+- [ ] Recording to WAV and MP3 in stereo
+- [ ] Module help and a new sample
 
 ## Direction
 Sonority is meant as an instrument to play. The lab was the starting point.
