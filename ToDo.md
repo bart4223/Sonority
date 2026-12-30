@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–11 done, 12–13 open
+# Sonority – ToDo (Bart4223) · Phases 0–12 done, 13 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -84,7 +84,7 @@ Question: can it play a sequence on its own?
 - [x] New: empty rack
 - [x] Help for the modules
 
-## Phase 12 – Drum machine  (delivered, waiting for test)
+## Phase 12 – Drum machine  (done)
 Question: is a beat quicker to build than with noise and envelopes?
 - [x] Module "Drums": kick, snare, closed and open hi-hat, synthesized (no samples)
 - [x] Pattern grid, 4 rows and 16 steps
