@@ -150,7 +150,10 @@ export function checkPatch(text: string): Check {
       errors.push(`${where} is ["module.output", "module.input"]`);
       continue;
     }
-    const [from, to] = raw.map(String);
+    let [from, to] = raw.map(String);
+    const [target, port] = to.split(".");
+    const former = moduleTypes.get(modules.find((m) => m.id === target)?.type ?? "")?.aliases?.[port];
+    if (former) to = `${target}.${former}`;
     if (!outputs.includes(from)) errors.push(`${where}: no output "${from}"${meant(from, outputs)}`);
     else if (!inputs.includes(to)) errors.push(`${where}: no input "${to}"${meant(to, inputs)}`);
     else if (cables.some(([, used]) => used === to)) errors.push(`${where}: "${to}" already has a cable`);
@@ -196,7 +199,7 @@ export function formatHelp(): string[] {
     `        formula (curve), at [x, y]`,
     `steps: ${STEPS} entries, 1-${SCALE.length} or null`,
     `pattern: {"kick": "x...x...x...x...", …}`,
-    `cable: ["vco1.saw", "out1.in"]`,
+    `cable: ["vco1.saw", "out1.left"]`,
     "",
     ...[...moduleTypes.values()].flatMap((t) => [
       `${t.type}  in: ${t.inputs.join(", ") || "-"}  out: ${t.type === "out" ? "-" : t.outputs.join(", ") || "-"}`,

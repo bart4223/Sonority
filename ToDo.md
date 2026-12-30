@@ -93,13 +93,13 @@ Question: is a beat quicker to build than with noise and envelopes?
 - [x] Pattern readable in the patch file (`x...x...`), undo and module help
 - [x] New sample with drums
 
-## Phase 13 – Stereo  (planned)
+## Phase 13 – Stereo  (delivered, waiting for test)
 Question: does the sound get wider without making patching harder?
-- [ ] Out with a left and a right input; one cable alone plays on both sides, so old patches sound as before
-- [ ] Pan module, position also set by a voltage
-- [ ] Stereo for delay (ping-pong) and reverb
-- [ ] Recording to WAV and MP3 in stereo
-- [ ] Module help and a new sample
+- [x] Out with a left and a right input; one cable alone plays on both sides, so old patches sound as before
+- [x] Pan module, position also set by a voltage
+- [x] Stereo for delay (ping-pong) and reverb
+- [x] Recording to WAV and MP3 in stereo
+- [x] Module help and a new sample
 
 ## Direction
 Sonority is meant as an instrument to play. The lab was the starting point.

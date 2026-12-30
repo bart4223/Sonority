@@ -11,7 +11,7 @@ declare function registerProcessor(name: string, ctor: new () => AudioWorkletPro
 class SonorityProcessor extends AudioWorkletProcessor {
   private readonly patch = new Patch(sampleRate);
   private samples = 0;
-  /** Filled while recording and sent when full, nothing is allocated per sample. */
+  /** Left and right in turn. Filled while recording and sent when full, nothing is allocated per sample. */
   private readonly tape = new Float32Array(8192);
   private recorded = 0;
   private recording = false;
@@ -49,15 +49,17 @@ class SonorityProcessor extends AudioWorkletProcessor {
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const channels = outputs[0];
     const left = channels[0];
+    const right = channels[1];
     for (let i = 0; i < left.length; i++) {
       const volts = this.patch.next();
       left[i] = volts / AUDIO_VOLTS;
+      if (right) right[i] = this.patch.right / AUDIO_VOLTS;
       if (this.recording) {
         this.tape[this.recorded++] = left[i];
+        this.tape[this.recorded++] = this.patch.right / AUDIO_VOLTS;
         if (this.recorded === this.tape.length) this.sendTape();
       }
     }
-    for (let c = 1; c < channels.length; c++) channels[c].set(left);
     this.samples += left.length;
     if (this.samples >= sampleRate / 30) {
       this.send({ type: "frame", levels: this.patch.readLevels(), scopes: this.patch.readScopes(), positions: this.patch.readPositions() });

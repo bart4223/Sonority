@@ -38,7 +38,7 @@ let playing = false;
 let busy = false;
 let levels: Record<string, number> = {};
 const screens = new Map<string, { canvas: HTMLCanvasElement; frame: Float32Array | null }>();
-const meters = new Map<string, HTMLMeterElement>();
+const meters = new Map<string, HTMLMeterElement[]>();
 /** Clock hands and sequencer cursors, by module name. */
 const followers = new Map<string, (position: number) => void>();
 
@@ -180,11 +180,14 @@ function buildRack(): void {
     });
     panel.append(knobs);
     if (type.type === "out") {
-      const meter = element("meter");
-      meter.max = 5;
-      meter.setAttribute("aria-label", "level");
-      meters.set(id, meter);
-      panel.append(meter);
+      const pair = ["left", "right"].map((side) => {
+        const meter = element("meter");
+        meter.max = 5;
+        meter.setAttribute("aria-label", `level ${side}`);
+        return meter;
+      });
+      meters.set(id, pair);
+      panel.append(...pair);
     }
     panel.append(jacks(id, type.inputs, "in"));
     if (type.outputs.length && type.type !== "out") panel.append(jacks(id, type.outputs, "out"));
@@ -237,7 +240,10 @@ function receive(message: FromWorklet): void {
     if (screen) screen.frame = frame;
   }
   for (const [id, position] of Object.entries(message.positions)) followers.get(id)?.(position);
-  for (const [id, meter] of meters) meter.value = levels[`${id}.speaker`] ?? 0;
+  for (const [id, [left, right]] of meters) {
+    left.value = levels[`${id}.speaker`] ?? 0;
+    right.value = levels[`${id}.speakerR`] ?? 0;
+  }
 }
 
 function drawScope({ canvas, frame }: { canvas: HTMLCanvasElement; frame: Float32Array | null }): void {
@@ -420,8 +426,8 @@ async function saveTake(): Promise<string> {
   try {
     if (format.value === "mp3") {
       status("Making the MP3…");
-      result = await saveMp3(name, await encodeMp3(pieces, rate, () => new Promise((done) => setTimeout(done))));
-    } else result = await saveRecording(name, encodeWav(pieces, rate));
+      result = await saveMp3(name, await encodeMp3(pieces, rate, () => new Promise((done) => setTimeout(done)), 2));
+    } else result = await saveRecording(name, encodeWav(pieces, rate, 2));
   } catch (error) {
     result = (error as Error).message;
   }

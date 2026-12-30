@@ -30,6 +30,8 @@ type Node = {
   text: string | undefined;
   /** Per input: where the cable comes from. */
   cables: ({ node: Node; output: number } | null)[];
+  /** Per input: whose cable it takes while it has none, -1 for nobody. */
+  normals: number[];
   /** Highest absolute value per output since the last readLevels(). */
   peaks: Float64Array;
 };
@@ -78,6 +80,7 @@ export class Patch {
       data: Int8Array.from(type.data?.values ?? []),
       text: type.text,
       cables: type.inputs.map(() => null),
+      normals: type.inputs.map((name) => type.inputs.indexOf(type.normals?.[name] ?? "")),
       peaks: new Float64Array(type.outputs.length),
     });
     this.sort();
@@ -146,7 +149,7 @@ export class Patch {
   private port(path: string, names: (type: ModuleType) => string[], kind: string): [Node, number] {
     const [id, name] = path.split(".");
     const node = this.node(id);
-    const index = names(node.type).indexOf(name);
+    const index = names(node.type).indexOf(kind === "input" ? (node.type.aliases?.[name] ?? name) : name);
     if (index < 0) throw new Error(`No ${kind} "${path}"`);
     return [node, index];
   }
@@ -207,12 +210,15 @@ export class Patch {
     }
   }
 
-  /** Computes one sample and returns the speaker signal in volts. */
+  /** The right speaker of the sample that next() computed last, in volts. */
+  right = 0;
+
+  /** Computes one sample and returns the signal of the left speaker in volts. */
   next(): number {
     const order = this.order;
     for (let n = 0; n < order.length; n++) {
       const node = order[n];
-      const { params, targets, inputs, outputs, voices, cables, peaks } = node;
+      const { params, targets, inputs, outputs, voices, cables, normals, peaks } = node;
       for (let p = 0; p < params.length; p++) params[p] += (targets[p] - params[p]) * this.smoothing;
       const spread = voices[0].spread;
       if (spread) spread(params, outputs);
@@ -220,7 +226,7 @@ export class Patch {
         const width = outputs.length;
         for (let v = 0; v < width; v++) {
           for (let i = 0; i < cables.length; i++) {
-            const cable = cables[i];
+            const cable = cables[i] ?? (normals[i] < 0 ? null : cables[normals[i]]);
             let value = 0;
             if (cable) {
               const from = cable.node.outputs;
@@ -239,10 +245,15 @@ export class Patch {
         for (let o = 0; o < out.length; o++) peaks[o] = Math.max(peaks[o], Math.abs(out[o]));
       }
     }
-    let sum = 0;
-    for (let s = 0; s < this.speakers.length; s++) sum += this.speakers[s].outputs[0][0];
+    let left = 0;
+    let right = 0;
+    for (let s = 0; s < this.speakers.length; s++) {
+      left += this.speakers[s].outputs[0][0];
+      right += this.speakers[s].outputs[0][1];
+    }
     // several outputs add up, the speakers still get at most ±5 V
-    return Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, sum));
+    this.right = Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, right));
+    return Math.max(-AUDIO_VOLTS, Math.min(AUDIO_VOLTS, left));
   }
 
   /** Peak volts per output ("vco1.saw") since the last call. */

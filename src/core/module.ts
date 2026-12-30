@@ -24,6 +24,10 @@ export type ModuleType = {
   inputs: string[];
   outputs: string[];
   params: ParamSpec[];
+  /** Inputs that take the cable of another one while they have none, e.g. right: "left". */
+  normals?: Record<string, string>;
+  /** Former names of inputs, so that older patches still load. */
+  aliases?: Record<string, string>;
   /** Only for modules with more than knobs, e.g. the steps of a sequencer. */
   /** With "tracks" the values are one row per track, as in a drum machine. */
   data?: { values: number[]; min: number; max: number; tracks?: string[] };

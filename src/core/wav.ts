@@ -1,6 +1,7 @@
-// A recording as a file: 16 bit mono WAV, and a ZIP around it where ".wav" is not allowed.
+// A recording as a file: 16 bit WAV, and a ZIP around it where ".wav" is not allowed.
 
-export function encodeWav(chunks: readonly Float32Array[], sampleRate: number): Uint8Array {
+/** With two channels the chunks hold left and right in turn. */
+export function encodeWav(chunks: readonly Float32Array[], sampleRate: number, channels = 1): Uint8Array {
   const length = chunks.reduce((sum, c) => sum + c.length, 0);
   const bytes = new Uint8Array(44 + 2 * length);
   const view = new DataView(bytes.buffer);
@@ -10,10 +11,10 @@ export function encodeWav(chunks: readonly Float32Array[], sampleRate: number): 
   text(8, "WAVEfmt ");
   view.setUint32(16, 16, true); // size of this block
   view.setUint16(20, 1, true); // uncompressed
-  view.setUint16(22, 1, true); // mono
+  view.setUint16(22, channels, true);
   view.setUint32(24, sampleRate, true);
-  view.setUint32(28, 2 * sampleRate, true); // bytes per second
-  view.setUint16(32, 2, true); // bytes per sample
+  view.setUint32(28, 2 * channels * sampleRate, true); // bytes per second
+  view.setUint16(32, 2 * channels, true); // bytes per sample of all channels
   view.setUint16(34, 16, true); // bits per sample
   text(36, "data");
   view.setUint32(40, 2 * length, true);

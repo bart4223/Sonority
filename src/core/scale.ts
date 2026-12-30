@@ -17,6 +17,10 @@ export function formatValue(spec: ParamSpec, value: number): string {
   if (spec.unit === "voices") return String(Math.round(value));
   if (spec.unit === "x") return value.toFixed(2); // a factor of a formula
   if (spec.unit === "oct") return value > 0 ? `+${Math.round(value)}` : String(Math.round(value));
+  if (spec.unit === "pan") {
+    const percent = Math.round(Math.abs(value) * 100);
+    return percent ? `${value < 0 ? "L" : "R"} ${percent} %` : "middle";
+  }
   if (spec.unit === "ms") return `${value.toFixed(value < 10 ? 1 : 0)} ms`;
   if (spec.unit === "BPM") return `${Math.round(value)} BPM`;
   if (spec.unit === "s") return value < 1 ? `${Math.round(value * 1000)} ms` : `${value.toFixed(1)} s`;

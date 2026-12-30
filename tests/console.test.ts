@@ -42,9 +42,9 @@ test("modules are added, patched, turned and removed", async () => {
   for (const line of ["add vco", "add out main", "patch vco1.saw -> main.in", "set vco1.freq 220hz", "set main.volume 20%"]) {
     assert.equal((await run(line)).ok, true, line);
   }
-  assert.deepEqual(patch.cables(), [["vco1.saw", "main.in"]]);
+  assert.deepEqual(patch.cables(), [["vco1.saw", "main.left"]]);
   assert.equal(patch.modules()[0].values[0], 220);
-  assert.ok((await run("list")).lines.includes("vco1.saw -> main.in"));
+  assert.ok((await run("list")).lines.includes("vco1.saw -> main.left"));
   await run("unpatch main.in");
   await run("remove vco1");
   assert.deepEqual(patch.modules().map((m) => m.id), ["main"]);
@@ -89,7 +89,7 @@ test("completion follows the table", async () => {
   await run("add out");
   assert.deepEqual(complete("pa", patch), { head: "", candidates: ["patch"], more: true });
   assert.deepEqual(complete("patch vco1.s", patch).candidates, ["vco1.sine", "vco1.saw", "vco1.square"]);
-  assert.deepEqual(complete("patch vco1.saw ", patch).candidates, ["vco1.pitch", "out1.in"]);
+  assert.deepEqual(complete("patch vco1.saw ", patch).candidates, ["vco1.pitch", "out1.left", "out1.right"]);
   assert.equal(suggestion("set vco1.f", patch), "req");
   assert.equal(suggestion("set ", patch), "");
 });

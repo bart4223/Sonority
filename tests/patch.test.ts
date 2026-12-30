@@ -44,7 +44,7 @@ test("a cable into a used input replaces the old one, removing a module pulls it
   p.apply({ op: "patch", from: "vco1.saw", to: "vca1.in" });
   assert.deepEqual(p.cables().filter(([, to]) => to === "vca1.in"), [["vco1.saw", "vca1.in"]]);
   p.apply({ op: "remove", id: "vco1" });
-  assert.deepEqual(p.cables(), [["vca1.out", "out1.in"]]);
+  assert.deepEqual(p.cables(), [["vca1.out", "out1.left"]]);
 });
 
 test("a feedback loop is delayed by exactly one sample and stays finite", () => {

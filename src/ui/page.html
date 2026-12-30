@@ -40,7 +40,7 @@
   .panel { position:absolute; box-sizing:border-box; width:max-content; display:flex; flex-direction:column; min-width:150px; min-height:336px; padding:10px; background:var(--panel); border:1px solid var(--line); border-radius:3px; }
   .panel.scope { width:262px; }
   canvas { width:100%; aspect-ratio:2; background:var(--screen); border:1px solid var(--line); border-radius:3px; margin-bottom:8px; }
-  meter { width:100%; margin:8px 0; }
+  meter { display:block; width:100%; margin:4px 0; }
   .face { width:72px; height:72px; align-self:center; margin-bottom:8px; }
   .face circle { fill:var(--screen); stroke:var(--line); stroke-width:3; }
   .face line { stroke:var(--muted); stroke-width:2; }
@@ -156,6 +156,7 @@
     <button type="button" data-add="mixer">Mixer</button>
     <button type="button" data-add="delay">Delay</button>
     <button type="button" data-add="reverb">Reverb</button>
+    <button type="button" data-add="pan">Pan</button>
     <button type="button" data-add="scope">Scope</button>
     <button type="button" data-add="out">Out</button>
   </div>

@@ -47,8 +47,8 @@ behind its name.
 **Record** writes down what you hear, up to 10 minutes; press it again (or **Stop**) to save it.
 The list next to it chooses the format:
 
-- **WAV:** 16 bit mono, without loss. In the artifact the file comes inside a ZIP.
-- **MP3:** 128 kbit/s mono, much smaller. Encoded with [lamejs](https://github.com/gideonstele/lamejs) (LGPL-3.0).
+- **WAV:** 16 bit stereo, without loss. In the artifact the file comes inside a ZIP.
+- **MP3:** 192 kbit/s stereo, much smaller. Encoded with [lamejs](https://github.com/gideonstele/lamejs) (LGPL-3.0).
 
 If you decline the download, **Save recording** offers it again, also in the other format.
 Console: `record [on|off|wav|mp3]`, `midi`.
@@ -74,7 +74,7 @@ moved by hand, they are also arranged anew when the window or the set of modules
 Open it with the **Console** button or Ctrl+K / ⌘K, close it with Escape.
 ```
 add vco lead
-patch lead.square out1.in
+patch lead.square out1.left
 set lead.freq 220hz
 set out1.volume 20%
 step seq1 3 -
@@ -103,10 +103,11 @@ Console: `help vco`, or `help vco1` for a module in the rack.
 | VCF | in, cutoff | low, band, high | cutoff, res, depth |
 | VCA | in, cv | out | gain, depth |
 | Mixer | in1 to in4 | out | level1 to level4 |
-| Delay | in | out | time, feedback, mix |
-| Reverb | in | out | size, damp, mix |
+| Delay | in | out, left, right | time, feedback, mix |
+| Reverb | in | out, left, right | size, damp, mix |
+| Pan | in, cv | left, right | pan, depth |
 | Scope | in | | time |
-| Out | in | | volume |
+| Out | left, right | | volume |
 
 `depth` of the VCF sets how far a voltage at `cutoff` moves the filter: at 100 % one volt is one octave.
 
@@ -135,16 +136,26 @@ x runs from 0 to 2π.
 The waveform has no band limit: jumps and high terms cause aliasing at high notes.
 
 ### Drum machine
-Kick, snare, closed and open hi-hat, all synthesized. `clock1.gate → drums1.clock`, `drums1.mix → out1.in`.
+Kick, snare, closed and open hi-hat, all synthesized. `clock1.gate → drums1.clock`, `drums1.mix → out1.left`.
 Click the grid to set hits. Each instrument also has its own output, for example to send only the snare
 into a reverb. The closed hi-hat stops the open one. Load the sample **Drum groove** to hear it.
 Console: `beat drums1 kick x...` (a shorter pattern repeats). Patch files keep it as
 `"pattern": { "kick": "x...x...x...x...", … }`.
 
+### Stereo
+- **Out** has `left` and `right`. One cable alone, on either of them, plays on both sides. Several Out modules
+  add up, so a dry sound can get its own Out beside a stereo effect
+- **Pan** places a sound between the sides, a voltage at `cv` moves it: `lfo1.sine → pan1.cv`
+- **Delay** `left` and `right` are a ping-pong: the echoes jump from side to side
+- **Reverb** `left` and `right` are two slightly different rooms, which makes it wide
+- `out` of Delay and Reverb is one signal for both sides, as before. The Mixer is mono; use two for a stereo mix
+- Patches from before stereo load and sound as before: `out1.in` now means `out1.left`
+- Load the sample **Wide space** to hear it, best with headphones
+
 ## Patches
 - **New** starts with an empty rack; **Undo** brings the old one back
 - **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
-  Acid line, Wind, Drum beat, Echo melody, Little band, Drum groove,
+  Acid line, Wind, Drum beat, Echo melody, Little band, Drum groove, Wide space,
   Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes, Mino, Chord pad, Chord organ
   (Play me to Curve organ and the two chord samples are played on the keyboard)
 - The folder [samples](samples) holds more patches to open with **Load**: Blue Night, Dub Chords,
@@ -159,7 +170,7 @@ Console: `beat drums1 kick x...` (a shorter pattern repeats). Patch files keep i
 ```json
 { "sonority": 1, "name": "Beep",
   "modules": [ { "id": "vco1", "type": "vco", "knobs": { "freq": 440 } }, { "id": "out1", "type": "out" } ],
-  "cables": [ ["vco1.sine", "out1.in"] ] }
+  "cables": [ ["vco1.sine", "out1.left"] ] }
 ```
 
 ## Glossary
@@ -170,13 +181,15 @@ Console: `beat drums1 kick x...` (a shorter pattern repeats). Patch files keep i
 | Curve | A function from Curves, used as waveform or envelope. |
 | VCA | Voltage Controlled Amplifier: makes a signal louder or quieter, controlled by a voltage at `cv`. |
 | Scope | Oscilloscope module: draws the signal at `in`. `time` sets how much time one screen shows. |
-| Out | Output module: the way to the speakers. Takes a signal at `in`, sets the volume and limits it to ±5 V. |
+| Out | Output module: the way to the speakers. Takes a signal at `left` and `right`, sets the volume and limits it to ±5 V. |
 | LFO | Low Frequency Oscillator: a very slow oscillator that modulates other modules, e.g. for tremolo. |
 | VCF | Voltage Controlled Filter: takes frequencies away. `low` keeps those below the cutoff, `high` those above, `band` those around it. |
 | Resonance | Emphasis of the frequencies at the cutoff, the knob `res`. |
 | Noise | All frequencies at once, at random: `white` is bright, `pink` is softer. Used for drums and wind. |
 | Mixer | Adds several signals, each with its own level. |
 | Delay | Repeats a signal after a time: single echoes. |
+| Pan | Panorama: the place of a sound between left and right. |
+| Ping-pong | Echoes that jump from one side to the other. |
 | Polyphony | Several notes at once, each played by its own voice. |
 | Voice stealing | A new note takes over a busy voice when none is free. |
 | Reverb | The many dense reflections of a room, which fade out together. |

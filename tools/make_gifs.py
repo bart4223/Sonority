@@ -120,7 +120,7 @@ class Scene:
 
 def first_sound(s):
     s.load_patch(patch("First sound", [module("vco1", freq=110), module("scope1", time=20), module("out1", volume=0.3)],
-                       "vco1.sine>out1.in vco1.sine>scope1.in"))
+                       "vco1.sine>out1.left vco1.sine>scope1.in"))
     s.play()
     s.film(0.8)
     s.turn("vco1", "freq", "ArrowUp", 14)
@@ -139,7 +139,7 @@ def cables(s):
     s.load_patch(patch("Cables", [module("vco1", freq=220), module("vca1", gain=0.8, depth=0), module("scope1", time=10), module("out1", volume=0.3)], ""))
     s.play()
     s.film(0.8)
-    for source, target in [("vco1.saw", "vca1.in"), ("vca1.out", "scope1.in"), ("vca1.out", "out1.in")]:
+    for source, target in [("vco1.saw", "vca1.in"), ("vca1.out", "scope1.in"), ("vca1.out", "out1.left")]:
         s.jack(source).click(force=True)
         s.shot()
         time.sleep(0.25)
@@ -169,13 +169,13 @@ def move(s):
 
 def console(s):
     s.load_patch(patch("Console", [module("vco1", freq=220), module("scope1", time=10), module("out1", volume=0.25)],
-                       "vco1.sine>out1.in vco1.sine>scope1.in"))
+                       "vco1.sine>out1.left vco1.sine>scope1.in"))
     s.play()
     s.page.keyboard.press("Control+k")
     time.sleep(0.3)
     s.tidy()
     s.shot()
-    for line in ["set vco1.freq 330hz", "patch vco1.square out1.in", "patch vco1.square scope1.in", "add lfo", "list"]:
+    for line in ["set vco1.freq 330hz", "patch vco1.square out1.left", "patch vco1.square scope1.in", "add lfo", "list"]:
         for i, letter in enumerate(line):
             s.page.keyboard.type(letter)
             if i % 3 == 0:
@@ -224,7 +224,7 @@ def curve(s):
         {"id": "curve1", "type": "curve", "formula": "sin(x)", "knobs": {"freq": 220}},
         module("lfo1", rate=0.31, level=0.25), module("quant1", scale=4, root=0),
         module("scope1", time=10), module("out1", volume=0.25)],
-        "lfo1.tri>quant1.in quant1.out>curve1.pitch curve1.wave>out1.in curve1.wave>scope1.in"))
+        "lfo1.tri>quant1.in quant1.out>curve1.pitch curve1.wave>out1.left curve1.wave>scope1.in"))
     s.play()
     s.film(2)
     for name in ("Organ", "Parabola", "Pluck", "Triangle"):

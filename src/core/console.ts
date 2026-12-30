@@ -66,6 +66,11 @@ function find(patch: Patch, id: string) {
 /** Checks "vco1.saw" against the offered paths, so that a typo gets a suggestion. */
 function path(patch: Patch, value: string, kind: "output" | "input" | "param"): string {
   const all = candidatesFor(kind, patch);
+  if (kind === "input") {
+    const [id, name] = value.split(".");
+    const former = modules(patch).find((m) => m.id === id)?.type.aliases?.[name];
+    if (former) return `${id}.${former}`;
+  }
   if (!all.includes(value)) throw new Error(`No ${kind === "param" ? "parameter" : kind} "${value}"${meant(value, all)}`);
   return value;
 }
@@ -86,7 +91,7 @@ function parseValue(text: string, spec: ParamSpec): number {
   const [, digits, unit] = /^(-?[\d.,]+)\s*([a-z%]*)$/i.exec(text) ?? [];
   if (digits === undefined) throw new Error(`"${text}" is not a number`);
   const value = number(digits);
-  const own = spec.unit === "x" ? "" : (spec.unit?.toLowerCase() ?? "%");
+  const own = spec.unit === "x" ? "" : spec.unit === "pan" ? "%" : (spec.unit?.toLowerCase() ?? "%");
   const u = unit.toLowerCase();
   if (u === "") return value;
   if (u === "%" && own === "%") return value / 100;
@@ -117,15 +122,15 @@ export const commands: Entry[] = [
     name: "patch", args: ["output", "input"], required: 2, usage: "patch <module.output> <module.input>", help: "Plug a cable",
     run([from, to], host) {
       path(host.patch, from, "output");
-      path(host.patch, to, "input");
-      host.run({ op: "patch", from, to });
-      return [`${from} -> ${to}`];
+      const input = path(host.patch, to, "input");
+      host.run({ op: "patch", from, to: input });
+      return [`${from} -> ${input}`];
     },
   },
   {
     name: "unpatch", args: ["plugged"], required: 1, usage: "unpatch <module.input>", help: "Pull a cable",
-    run([to], host) {
-      path(host.patch, to, "input");
+    run([name], host) {
+      const to = path(host.patch, name, "input");
       if (!host.patch.cables().some(([, input]) => input === to)) throw new Error(`No cable at "${to}"`);
       host.run({ op: "unpatch", to });
       return [`Pulled ${to}`];
