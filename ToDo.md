@@ -83,6 +83,7 @@ Question: can it play a sequence on its own?
 - [x] Recording as MP3
 - [x] Undo and redo
 - [x] New: empty rack
+- [x] Help for the modules
 
 ## Direction
 Sonority is meant as an instrument to play. The lab was the starting point.

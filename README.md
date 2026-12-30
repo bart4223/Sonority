@@ -85,6 +85,9 @@ list
 One table in `src/core/console.ts` is the source for running, help, completion and suggestions.
 
 ## Modules
+The **?** in the title of a module explains its inputs, outputs and knobs and shows an example.
+Console: `help vco`, or `help vco1` for a module in the rack.
+
 | Module | Inputs | Outputs | Knobs |
 |---|---|---|---|
 | Clock | | gate | tempo |

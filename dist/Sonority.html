@@ -27,6 +27,13 @@
   h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .close { width:20px; height:20px; padding:0; border-color:transparent; background:transparent; color:var(--muted); font-size:15px; line-height:1; }
   .close:hover { border-color:var(--line); color:var(--ink); }
+  #modhelp { position:fixed; inset:auto; margin:0; box-sizing:border-box; width:320px; max-height:calc(100vh - 16px); overflow:auto; padding:14px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgb(0 0 0 / .3); font-size:13px; line-height:1.4; }
+  #modhelp h3 { margin:0 0 4px; font-size:14px; }
+  #modhelp h4 { margin:10px 0 2px; font-size:11px; text-transform:uppercase; color:var(--muted); }
+  #modhelp p { margin:0; }
+  #modhelp dl { margin:0; display:grid; grid-template-columns:max-content 1fr; gap:2px 10px; }
+  #modhelp dt { font-weight:600; }
+  #modhelp dd { margin:0; }
   button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
   button:focus-visible, .dial:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   #rack { position:relative; transform-origin:0 0; background:var(--rack); border-radius:4px; user-select:none; -webkit-user-select:none; touch-action:none; }
@@ -199,6 +206,7 @@
   <div class="line"><span>&gt;</span><div class="field"><div class="ghost" aria-hidden="true"></div>
     <input type="text" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
 </section>
+<div id="modhelp" popover="auto" aria-live="polite"></div>
 <dialog id="unsaved" aria-labelledby="unsaved-title">
   <form method="dialog">
     <h3 id="unsaved-title">Unsaved changes</h3>
@@ -1614,6 +1622,153 @@
     return { draw };
   }
 
+  // src/core/modulehelp.ts
+  var moduleHelp = {
+    clock: {
+      title: "Clock",
+      about: "Gives the beat: one pulse per sixteenth note.",
+      inputs: {},
+      outputs: { gate: "the pulses, for a sequencer" },
+      knobs: { tempo: "beats per minute" },
+      example: [["clock1.gate", "seq1.clock"]]
+    },
+    seq: {
+      title: "Sequencer",
+      about: "Plays a pattern of 16 notes, one step per pulse.",
+      inputs: { clock: "every pulse moves one step on" },
+      outputs: { pitch: "the note of the step, for a VCO", gate: "open while a note plays, for an envelope" },
+      knobs: {},
+      more: "Click a cell to set the note of a step, click it again for a rest.",
+      example: [["clock1.gate", "seq1.clock"], ["seq1.pitch", "vco1.pitch"], ["seq1.gate", "adsr1.gate"]]
+    },
+    keys: {
+      title: "Keyboard",
+      about: "Play with mouse, computer keys or MIDI.",
+      inputs: {},
+      outputs: { pitch: "the played note, for a VCO", gate: "open while a key is held, for an envelope" },
+      knobs: { octave: "shifts the keys", glide: "slides from note to note", voices: "2 to 8 play chords" },
+      example: [["keys1.pitch", "vco1.pitch"], ["keys1.gate", "adsr1.gate"]]
+    },
+    adsr: {
+      title: "ADSR envelope",
+      about: "The loudness curve of a note: it rises, falls, holds and fades out.",
+      inputs: { gate: "starts the note and holds it" },
+      outputs: { env: "0 to 5 V, for a VCA or the cutoff of a filter" },
+      knobs: { attack: "time to get loud", decay: "time to fall to the held level", sustain: "level while the gate is open", release: "time to fade out" },
+      example: [["seq1.gate", "adsr1.gate"], ["adsr1.env", "vca1.cv"]]
+    },
+    lfo: {
+      title: "LFO",
+      about: "A slow oscillator that moves other modules, for tremolo, vibrato or a sweeping filter.",
+      inputs: {},
+      outputs: { sine: "soft", tri: "even up and down", saw: "rising, then jumping back", square: "switching between two values" },
+      knobs: { rate: "how fast", level: "how far" },
+      example: [["lfo1.sine", "vcf1.cutoff"]]
+    },
+    quant: {
+      title: "Quantizer",
+      about: "Pulls a voltage to the notes of a scale, so that any signal plays in key.",
+      inputs: { in: "any voltage, e.g. from an LFO" },
+      outputs: { out: "the nearest note, for a VCO", change: "a short pulse for every new note" },
+      knobs: { scale: "which notes are allowed", root: "the note the scale starts at" },
+      example: [["lfo1.tri", "quant1.in"], ["quant1.out", "vco1.pitch"], ["quant1.change", "adsr1.gate"]]
+    },
+    vco: {
+      title: "VCO oscillator",
+      about: "The sound source.",
+      inputs: { pitch: "changes the frequency, one volt is one octave" },
+      outputs: { sine: "soft and pure", saw: "bright, good for filtering", square: "hollow" },
+      knobs: { freq: "the frequency at 0 V" },
+      example: [["seq1.pitch", "vco1.pitch"], ["vco1.saw", "vcf1.in"]]
+    },
+    curve: {
+      title: "Curve",
+      about: "A formula y = f(x) as waveform or envelope, x from 0 to 2\u03C0.",
+      inputs: { pitch: "changes the frequency of the wave", gate: "starts the envelope" },
+      outputs: { wave: "the curve repeated, as sound", env: "the curve once, as envelope" },
+      knobs: { freq: "frequency of the wave", length: "duration of the envelope", a: "factor in the formula", b: "factor in the formula", c: "factor in the formula", d: "factor in the formula" },
+      more: "Type a formula such as sin(x) + sin(3x)/a, or pick one from Curves\u2026",
+      example: [["keys1.pitch", "curve1.pitch"], ["curve1.wave", "vca1.in"]]
+    },
+    noise: {
+      title: "Noise",
+      about: "All frequencies at once, for drums, wind and surf.",
+      inputs: {},
+      outputs: { white: "bright", pink: "softer" },
+      knobs: {},
+      example: [["noise1.white", "vcf1.in"]]
+    },
+    vcf: {
+      title: "VCF filter",
+      about: "Takes frequencies away and so changes the colour of a sound.",
+      inputs: { in: "the sound", cutoff: "moves the cutoff" },
+      outputs: { low: "what is below the cutoff", band: "what is around it", high: "what is above it" },
+      knobs: { cutoff: "where the filter works", res: "emphasis at the cutoff", depth: "how far the voltage at cutoff moves it" },
+      example: [["vco1.saw", "vcf1.in"], ["adsr1.env", "vcf1.cutoff"], ["vcf1.low", "vca1.in"]]
+    },
+    vca: {
+      title: "VCA amplifier",
+      about: "Makes a signal louder or quieter, controlled by a voltage.",
+      inputs: { in: "the sound", cv: "the controlling voltage, 5 V is full" },
+      outputs: { out: "the sound at its new level" },
+      knobs: { gain: "level without a voltage", depth: "how much the voltage at cv adds" },
+      more: "For notes that start and end: gain 0, depth 1 and an envelope at cv.",
+      example: [["vco1.saw", "vca1.in"], ["adsr1.env", "vca1.cv"], ["vca1.out", "out1.in"]]
+    },
+    mixer: {
+      title: "Mixer",
+      about: "Adds up to four signals.",
+      inputs: { in1: "first signal", in2: "second signal", in3: "third signal", in4: "fourth signal" },
+      outputs: { out: "the sum" },
+      knobs: { level1: "level of in1", level2: "level of in2", level3: "level of in3", level4: "level of in4" },
+      example: [["vco1.saw", "mixer1.in1"], ["vco2.square", "mixer1.in2"], ["mixer1.out", "vcf1.in"]]
+    },
+    delay: {
+      title: "Delay",
+      about: "Echoes.",
+      inputs: { in: "the sound" },
+      outputs: { out: "sound and echoes" },
+      knobs: { time: "time between echoes", feedback: "how many echoes", mix: "share of the echoes" },
+      example: [["vca1.out", "delay1.in"], ["delay1.out", "out1.in"]]
+    },
+    reverb: {
+      title: "Reverb",
+      about: "The sound of a room.",
+      inputs: { in: "the sound" },
+      outputs: { out: "sound and room" },
+      knobs: { size: "how long it rings", damp: "takes the brightness out of the room", mix: "share of the room" },
+      example: [["vca1.out", "reverb1.in"], ["reverb1.out", "out1.in"]]
+    },
+    scope: {
+      title: "Scope",
+      about: "Draws the signal, to see what a module does.",
+      inputs: { in: "the signal to look at" },
+      outputs: {},
+      knobs: { time: "how much time one screen shows" },
+      example: [["vco1.saw", "scope1.in"]]
+    },
+    out: {
+      title: "Out",
+      about: "The way to the speakers. Without it nothing is heard.",
+      inputs: { in: "what you want to hear" },
+      outputs: {},
+      knobs: { volume: "loudness" },
+      example: [["vca1.out", "out1.in"]]
+    }
+  };
+  function helpLines(type) {
+    const help = moduleHelp[type];
+    const part = (name, entries) => Object.entries(entries).map(([key, text]) => `  ${name} ${key}: ${text}`);
+    return [
+      `${help.title}: ${help.about}`,
+      ...part("in", help.inputs),
+      ...part("out", help.outputs),
+      ...part("knob", help.knobs),
+      ...help.more ? [`  ${help.more}`] : [],
+      `  e.g. ${help.example.map(([from, to]) => `${from} -> ${to}`).join(", ")}`
+    ];
+  }
+
   // src/core/scale.ts
   function fromPosition(spec, position) {
     const p = clamp(position, 0, 1);
@@ -2419,10 +2574,12 @@
       name: "help",
       args: ["command"],
       required: 0,
-      usage: "help [command]",
-      help: "Show this help",
-      run([name]) {
+      usage: "help [command|module]",
+      help: "Show this help or explain a module",
+      run([name], host) {
         if (name) {
+          const type = moduleHelp[name] ? name : host.patch.modules().find((m) => m.id === name)?.type.type;
+          if (type) return helpLines(type);
           const entry = lookup(name);
           return [`${entry.usage}   ${entry.help}`];
         }
@@ -13258,6 +13415,32 @@ bitsperframe:             %d
       if (badge) badge.textContent = voices > 1 ? `\xD7${voices}` : "";
     }
   }
+  var helpBox = byId2("modhelp");
+  function showHelp(type, panel) {
+    const help = moduleHelp[type];
+    const list = (heading, entries) => {
+      if (!Object.keys(entries).length) return [];
+      const terms = element("dl");
+      for (const [name, text] of Object.entries(entries)) terms.append(element("dt", "", name), element("dd", "", text));
+      return [element("h4", "", heading), terms];
+    };
+    const example = help.example.map(([from, to]) => element("p", "", `${from} \u2192 ${to}`));
+    helpBox.replaceChildren(
+      element("h3", "", help.title),
+      element("p", "", help.about),
+      ...list("Inputs", help.inputs),
+      ...list("Outputs", help.outputs),
+      ...list("Knobs", help.knobs),
+      ...help.more ? [element("h4", "", "Tip"), element("p", "", help.more)] : [],
+      element("h4", "", "Example"),
+      ...example
+    );
+    helpBox.showPopover();
+    const at = panel.getBoundingClientRect();
+    const beside = at.right + 8 + helpBox.offsetWidth <= innerWidth ? at.right + 8 : at.left - 8 - helpBox.offsetWidth;
+    helpBox.style.left = `${Math.max(8, Math.min(beside, innerWidth - helpBox.offsetWidth - 8))}px`;
+    helpBox.style.top = `${Math.max(8, Math.min(at.top, innerHeight - helpBox.offsetHeight - 8))}px`;
+  }
   function buildRack() {
     const panels = [];
     for (const { id, type, values, data, text } of patch.modules()) {
@@ -13271,7 +13454,12 @@ bitsperframe:             %d
       close.title = `Remove ${id}`;
       close.setAttribute("aria-label", `Remove ${id}`);
       close.addEventListener("click", () => removeModule(id));
-      title.append(close);
+      const about = element("button", "close about", "?");
+      about.type = "button";
+      about.title = `About ${type.type}`;
+      about.setAttribute("aria-label", `Help for ${id}`);
+      about.addEventListener("click", () => showHelp(type.type, panel));
+      title.append(about, close);
       panel.append(title);
       if (type.type === "scope") {
         const canvas = element("canvas");

@@ -15,6 +15,7 @@ import { encodeMp3 } from "../core/mp3.ts";
 import { checkPatch, stringify, toCommands, toFile, type PatchFile } from "../core/patchfile.ts";
 import { samples } from "../core/samples.ts";
 import { changes, History } from "../core/history.ts";
+import { moduleHelp } from "../core/modulehelp.ts";
 import type { DarkMode } from "../core/console.ts";
 import { knob } from "./knob.ts";
 import { panelLayout } from "./panels.ts";
@@ -82,6 +83,34 @@ function showVoices(): void {
   }
 }
 
+const helpBox = byId("modhelp");
+/** Beside the panel, inside the window. */
+function showHelp(type: string, panel: HTMLElement): void {
+  const help = moduleHelp[type];
+  const list = (heading: string, entries: Record<string, string>) => {
+    if (!Object.keys(entries).length) return [];
+    const terms = element("dl");
+    for (const [name, text] of Object.entries(entries)) terms.append(element("dt", "", name), element("dd", "", text));
+    return [element("h4", "", heading), terms];
+  };
+  const example = help.example.map(([from, to]) => element("p", "", `${from} → ${to}`));
+  helpBox.replaceChildren(
+    element("h3", "", help.title),
+    element("p", "", help.about),
+    ...list("Inputs", help.inputs),
+    ...list("Outputs", help.outputs),
+    ...list("Knobs", help.knobs),
+    ...(help.more ? [element("h4", "", "Tip"), element("p", "", help.more)] : []),
+    element("h4", "", "Example"),
+    ...example,
+  );
+  helpBox.showPopover();
+  const at = panel.getBoundingClientRect();
+  const beside = at.right + 8 + helpBox.offsetWidth <= innerWidth ? at.right + 8 : at.left - 8 - helpBox.offsetWidth;
+  helpBox.style.left = `${Math.max(8, Math.min(beside, innerWidth - helpBox.offsetWidth - 8))}px`;
+  helpBox.style.top = `${Math.max(8, Math.min(at.top, innerHeight - helpBox.offsetHeight - 8))}px`;
+}
+
 function buildRack(): void {
   const panels: HTMLElement[] = [];
   for (const { id, type, values, data, text } of patch.modules()) {
@@ -95,7 +124,12 @@ function buildRack(): void {
     close.title = `Remove ${id}`;
     close.setAttribute("aria-label", `Remove ${id}`);
     close.addEventListener("click", () => removeModule(id));
-    title.append(close);
+    const about = element("button", "close about", "?");
+    about.type = "button";
+    about.title = `About ${type.type}`;
+    about.setAttribute("aria-label", `Help for ${id}`);
+    about.addEventListener("click", () => showHelp(type.type, panel));
+    title.append(about, close);
     panel.append(title);
     if (type.type === "scope") {
       const canvas = element("canvas");
