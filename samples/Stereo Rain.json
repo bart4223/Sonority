@@ -10,9 +10,10 @@
     { "id": "vcf2", "type": "vcf", "knobs": { "cutoff": 500, "res": 0.2, "depth": 0.3 } },
     { "id": "pan1", "type": "pan", "knobs": { "pan": 0, "depth": 0.9 } },
     { "id": "pan2", "type": "pan", "knobs": { "pan": 0, "depth": 0.6 } },
-    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.75, "damp": 0.5, "mix": 0.45 } },
+    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.85, "damp": 0.45, "mix": 1 } },
     { "id": "out1", "type": "out", "knobs": { "volume": 0.2 } },
-    { "id": "out2", "type": "out", "knobs": { "volume": 0.25 } }
+    { "id": "out2", "type": "out", "knobs": { "volume": 0.25 } },
+    { "id": "out3", "type": "out", "knobs": { "volume": 0.18 } }
   ],
   "cables": [
     ["noise1.white", "vcf1.in"],
@@ -23,9 +24,12 @@
     ["lfo1.sine", "pan1.cv"],
     ["vcf2.low", "pan2.in"],
     ["lfo2.sine", "pan2.cv"],
+    ["vcf1.band", "reverb1.in"],
     ["pan1.left", "out1.left"],
     ["pan1.right", "out1.right"],
     ["pan2.left", "out2.left"],
-    ["pan2.right", "out2.right"]
+    ["pan2.right", "out2.right"],
+    ["reverb1.left", "out3.left"],
+    ["reverb1.right", "out3.right"]
   ]
 }

@@ -3,7 +3,6 @@
   "name": "Ping Pong Bells",
   "modules": [
     { "id": "lfo1", "type": "lfo", "knobs": { "rate": 0.23, "level": 0.35 } },
-    { "id": "lfo2", "type": "lfo", "knobs": { "rate": 2.6, "level": 0.02 } },
     { "id": "quant1", "type": "quant", "knobs": { "scale": 3, "root": 2 } },
     { "id": "adsr1", "type": "adsr", "knobs": { "attack": 0.002, "decay": 0.5, "sustain": 0, "release": 0.6 } },
     { "id": "vco1", "type": "vco", "knobs": { "freq": 523.3 } },
