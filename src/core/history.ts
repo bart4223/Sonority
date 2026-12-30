@@ -1,6 +1,6 @@
 // Undo and redo: the states of the rack as texts, and the commands that lead from one to another.
 import type { Command } from "./patch.ts";
-import type { PatchFile } from "./patchfile.ts";
+import { patternCommands, type PatchFile } from "./patchfile.ts";
 import { REST } from "./modules/sequencer.ts";
 
 export const LIMIT = 100;
@@ -78,8 +78,9 @@ export function changes(from: PatchFile, to: PatchFile): Command[] {
   for (const [input, output] of targets) {
     if (cables.get(input) !== output) commands.push({ op: "patch", from: output, to: input });
   }
-  for (const { id, formula, steps = [], knobs = {} } of to.modules) {
+  for (const { id, type, formula, steps = [], pattern, knobs = {} } of to.modules) {
     const before = kept.get(id);
+    if (pattern) commands.push(...patternCommands(id, pattern, type, before?.pattern));
     if (formula !== undefined && formula !== before?.formula) commands.push({ op: "formula", id, text: formula });
     steps.forEach((note, step) => {
       if (!before || before.steps?.[step] !== note) commands.push({ op: "step", id, step, value: note === null ? REST : note - 1 });

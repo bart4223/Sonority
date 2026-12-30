@@ -92,6 +92,7 @@ Console: `help vco`, or `help vco1` for a module in the rack.
 |---|---|---|---|
 | Clock | | gate | tempo |
 | Sequencer | clock | pitch, gate | 16 steps |
+| Drums | clock | mix, kick, snare, hat, open | kick, snare, hat, open, tune, decay, 4 × 16 steps |
 | Keyboard | | pitch, gate | octave, glide, voices |
 | ADSR | gate | env | attack, decay, sustain, release |
 | LFO | | sine, tri, saw, square | rate, level |
@@ -133,10 +134,17 @@ x runs from 0 to 2π.
 
 The waveform has no band limit: jumps and high terms cause aliasing at high notes.
 
+### Drum machine
+Kick, snare, closed and open hi-hat, all synthesized. `clock1.gate → drums1.clock`, `drums1.mix → out1.in`.
+Click the grid to set hits. Each instrument also has its own output, for example to send only the snare
+into a reverb. The closed hi-hat stops the open one. Load the sample **Drum groove** to hear it.
+Console: `beat drums1 kick x...` (a shorter pattern repeats). Patch files keep it as
+`"pattern": { "kick": "x...x...x...x...", … }`.
+
 ## Patches
 - **New** starts with an empty rack; **Undo** brings the old one back
 - **Samples** loads one of the built-in patches: First steps, Bass line, Arpeggio, Tremolo, Siren, Two voices,
-  Acid line, Wind, Drum beat, Echo melody, Little band,
+  Acid line, Wind, Drum beat, Echo melody, Little band, Drum groove,
   Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes, Mino, Chord pad, Chord organ
   (Play me to Curve organ and the two chord samples are played on the keyboard)
 - The folder [samples](samples) holds more patches to open with **Load**: Blue Night, Dub Chords,

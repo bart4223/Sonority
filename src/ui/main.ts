@@ -19,7 +19,7 @@ import { moduleHelp } from "../core/modulehelp.ts";
 import type { DarkMode } from "../core/console.ts";
 import { knob } from "./knob.ts";
 import { panelLayout } from "./panels.ts";
-import { clockFace, stepGrid } from "./widgets.ts";
+import { clockFace, drumGrid, stepGrid } from "./widgets.ts";
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = byId<HTMLButtonElement>("power");
@@ -145,6 +145,11 @@ function buildRack(): void {
     }
     if (type.type === "seq") {
       const grid = stepGrid(data, (step, value) => run({ op: "step", id, step, value }));
+      followers.set(id, grid.show);
+      panel.append(grid.node);
+    }
+    if (type.type === "drums") {
+      const grid = drumGrid(type.data!.tracks!, data, (step, value) => run({ op: "step", id, step, value }));
       followers.set(id, grid.show);
       panel.append(grid.node);
     }

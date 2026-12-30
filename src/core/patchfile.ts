@@ -12,6 +12,8 @@ export type FileModule = {
   knobs?: Record<string, number>;
   /** Notes 1 to 11, null is a rest. */
   steps?: (number | null)[];
+  /** Drum machine: per track 16 characters, "x" is a hit and "." a rest. */
+  pattern?: Record<string, string>;
   /** The formula of a curve. */
   formula?: string;
   /** Position in the rack, only kept when the user has moved modules. */
@@ -27,7 +29,11 @@ export function toFile(patch: Patch, name: string, positions?: ReadonlyMap<strin
       const module: FileModule = { id, type: type.type };
       const knobs = type.params.flatMap((p, i) => (p.hidden ? [] : [[p.name, Number(values[i].toPrecision(4))] as const]));
       if (knobs.length) module.knobs = Object.fromEntries(knobs);
-      if (type.data) module.steps = data.map((row) => (row === REST ? null : row + 1));
+      const tracks = type.data?.tracks;
+      if (tracks) {
+        const row = (i: number) => data.slice(i * STEPS, (i + 1) * STEPS).map((v) => (v ? "x" : ".")).join("");
+        module.pattern = Object.fromEntries(tracks.map((track, i) => [track, row(i)]));
+      } else if (type.data) module.steps = data.map((row) => (row === REST ? null : row + 1));
       if (text !== undefined) module.formula = text;
       const at = positions?.get(id);
       if (at) module.at = [at.x, at.y];
@@ -82,8 +88,8 @@ export function checkPatch(text: string): Check {
       errors.push(`${where} must be an object`);
       continue;
     }
-    const { id, type: typeName, knobs, steps, formula, at } = raw;
-    unknown(raw, ["id", "type", "knobs", "steps", "formula", "at"], `${where}: `);
+    const { id, type: typeName, knobs, steps, pattern, formula, at } = raw;
+    unknown(raw, ["id", "type", "knobs", "steps", "pattern", "formula", "at"], `${where}: `);
     const type = typeof typeName === "string" ? moduleTypes.get(typeName) : undefined;
     if (!type) errors.push(`${where}: unknown type "${typeName}"${meant(String(typeName), [...moduleTypes.keys()])}`);
     if (typeof id !== "string" || !/^[a-z][a-z0-9]*$/.test(id)) errors.push(`${where}: "id" needs small letters and digits, e.g. "vco1"`);
@@ -100,10 +106,21 @@ export function checkPatch(text: string): Check {
     }
     if (steps !== undefined) {
       const isNote = (n: unknown) => n === null || (Number.isInteger(n) && (n as number) >= 1 && (n as number) <= SCALE.length);
-      if (!type.data) errors.push(`${id}: a ${type.type} has no "steps"`);
+      if (!type.data || type.data.tracks) errors.push(`${id}: a ${type.type} has no "steps"`);
       else if (!Array.isArray(steps) || steps.length !== STEPS || !steps.every(isNote)) {
         errors.push(`${id}: "steps" are ${STEPS} entries, each 1 to ${SCALE.length} or null`);
       } else module.steps = steps as (number | null)[];
+    }
+    if (pattern !== undefined) {
+      const tracks = type.data?.tracks;
+      const isRow = (row: unknown) => typeof row === "string" && row.length === STEPS && /^[x.]*$/.test(row);
+      if (!tracks) errors.push(`${id}: a ${type.type} has no "pattern"`);
+      else if (!isObject(pattern) || !Object.values(pattern).every(isRow)) errors.push(`${id}: a row of "pattern" is ${STEPS} characters, "x" or "."`);
+      else {
+        for (const name of Object.keys(pattern)) if (!tracks.includes(name)) errors.push(`${id}: no instrument "${name}"${meant(name, tracks)}`);
+        // a track that is left out is silent
+        module.pattern = Object.fromEntries(tracks.map((track) => [track, (pattern[track] as string | undefined) ?? ".".repeat(STEPS)]));
+      }
     }
     if (formula !== undefined) {
       if (type.text === undefined) errors.push(`${id}: a ${type.type} has no "formula"`);
@@ -143,6 +160,15 @@ export function checkPatch(text: string): Check {
   return { file: { sonority: 1, name: typeof json.name === "string" ? json.name : "Patch", modules, cables }, errors, notes };
 }
 
+/** The steps of a drum machine, all of them or only those that differ from "before". */
+export function patternCommands(id: string, pattern: Record<string, string>, type: string, before?: Record<string, string>): Command[] {
+  return (moduleTypes.get(type)?.data?.tracks ?? []).flatMap((track, i) =>
+    [...(pattern[track] ?? "")].flatMap((c, step): Command[] =>
+      before?.[track]?.[step] === c ? [] : [{ op: "step", id, step: i * STEPS + step, value: c === "x" ? 1 : 0 }],
+    ),
+  );
+}
+
 /** For a checked file and an empty rack. */
 export function toCommands(file: PatchFile): Command[] {
   return [
@@ -151,6 +177,10 @@ export function toCommands(file: PatchFile): Command[] {
     ...file.modules.flatMap(({ id, formula }): Command[] => (formula === undefined ? [] : [{ op: "formula", id, text: formula }])),
     ...file.modules.flatMap(({ id, steps = [] }) =>
       steps.map((note, step): Command => ({ op: "step", id, step, value: note === null ? REST : note - 1 })),
+    ),
+    ...file.modules.flatMap(({ id, pattern }) =>
+      // the order of the tracks in the file does not matter, the one of the module does
+      pattern ? patternCommands(id, pattern, file.modules.find((m) => m.id === id)!.type) : [],
     ),
     ...file.modules.flatMap(({ id, knobs = {} }) =>
       Object.entries(knobs).map(([name, value]): Command => ({ op: "set", target: `${id}.${name}`, value })),
@@ -162,8 +192,10 @@ export function toCommands(file: PatchFile): Command[] {
 export function formatHelp(): string[] {
   return [
     `"sonority": 1, "name", "modules", "cables"`,
-    `module: id, type, knobs, steps (seq), formula (curve), at [x, y]`,
+    `module: id, type, knobs, steps (seq), pattern (drums),`,
+    `        formula (curve), at [x, y]`,
     `steps: ${STEPS} entries, 1-${SCALE.length} or null`,
+    `pattern: {"kick": "x...x...x...x...", …}`,
     `cable: ["vco1.saw", "out1.in"]`,
     "",
     ...[...moduleTypes.values()].flatMap((t) => [

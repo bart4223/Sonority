@@ -30,6 +30,15 @@ export const moduleHelp: Record<string, ModuleHelp> = {
     more: "Click a cell to set the note of a step, click it again for a rest.",
     example: [["clock1.gate", "seq1.clock"], ["seq1.pitch", "vco1.pitch"], ["seq1.gate", "adsr1.gate"]],
   },
+  drums: {
+    title: "Drum machine",
+    about: "Kick, snare, closed and open hi-hat on a grid of 16 steps.",
+    inputs: { clock: "every pulse moves one step on" },
+    outputs: { mix: "all four together", kick: "the kick alone", snare: "the snare alone", hat: "the closed hi-hat alone", open: "the open hi-hat alone" },
+    knobs: { kick: "level of the kick", snare: "level of the snare", hat: "level of the closed hi-hat", open: "level of the open hi-hat", tune: "pitch of the kick", decay: "how long the kick rings" },
+    more: "Click a cell to set or remove a hit. The closed hi-hat stops the open one. Console: beat drums1 kick x...",
+    example: [["clock1.gate", "drums1.clock"], ["drums1.mix", "out1.in"]],
+  },
   keys: {
     title: "Keyboard",
     about: "Play with mouse, computer keys or MIDI.",

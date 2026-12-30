@@ -48,6 +48,9 @@
   .steps { display:grid; grid-template-columns:repeat(16, 14px); gap:1px; margin-bottom:8px; }
   .cell { width:14px; height:14px; padding:0; border:0; border-radius:2px; background:color-mix(in srgb, var(--line) 22%, var(--panel)); }
   .cell.beat { background:color-mix(in srgb, var(--line) 45%, var(--panel)); }
+  .drumgrid { display:grid; grid-template-columns:max-content repeat(16, 14px); gap:2px; align-items:center; justify-content:center; margin:0 0 8px; }
+  .drumgrid span { font-size:11px; color:var(--muted); padding-right:4px; }
+  .drumgrid .cell { height:18px; }
   .cell.now { box-shadow:inset 0 0 0 2px var(--accent); }
   .cell[aria-pressed=true] { background:var(--trace); }
   .piano { position:relative; height:96px; margin-bottom:8px; align-self:center; touch-action:none; }
@@ -140,6 +143,7 @@
     <span class="caption">Add</span>
     <button type="button" data-add="clock">Clock</button>
     <button type="button" data-add="seq">Sequencer</button>
+    <button type="button" data-add="drums">Drums</button>
     <button type="button" data-add="keys">Keyboard</button>
     <button type="button" data-add="adsr">ADSR</button>
     <button type="button" data-add="lfo">LFO</button>

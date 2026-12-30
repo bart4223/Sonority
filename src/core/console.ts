@@ -43,7 +43,7 @@ const DARK_MODES: string[] = ["on", "off", "auto"];
 export type Reply = { ok: boolean; lines: string[]; clear?: boolean };
 
 /** What an argument can be, decides what is offered for completion. */
-type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "curve" | "text" | "step" | "note" | "mode" | "dark" | "sample" | "switch" | "command";
+type Kind = "type" | "name" | "module" | "output" | "input" | "plugged" | "param" | "value" | "seq" | "drums" | "track" | "curve" | "text" | "step" | "note" | "mode" | "dark" | "sample" | "switch" | "command";
 
 type Entry = {
   name: string;
@@ -156,13 +156,30 @@ export const commands: Entry[] = [
   {
     name: "step", args: ["seq", "step", "note"], required: 3, usage: `step <seq> <1-${STEPS}> <1-${SCALE.length} or ->`, help: "Set a note, - is a rest",
     run([id, at, note], host) {
-      if (!find(host.patch, id).type.data) throw new Error(`"${id}" has no steps`);
+      const { data } = find(host.patch, id).type;
+      if (!data || data.tracks) throw new Error(`"${id}" has no steps`);
       const step = number(at);
       if (!Number.isInteger(step) || step < 1 || step > STEPS) throw new Error(`Steps are 1 to ${STEPS}`);
       const row = note === "-" ? REST : number(note) - 1;
       if (note !== "-" && (!Number.isInteger(row) || row < 0 || row >= SCALE.length)) throw new Error(`Notes are 1 to ${SCALE.length} or -`);
       host.run({ op: "step", id, step: step - 1, value: row });
       return [`${id} step ${step}: ${note === "-" ? "rest" : `note ${note}`}`];
+    },
+  },
+  {
+    name: "beat", args: ["drums", "track", "text"], required: 3, usage: "beat <drums> <instrument> <x...x...>", help: "Set a drum pattern, x is a hit",
+    run([id, track, text], host) {
+      const module = find(host.patch, id);
+      const tracks = module.type.data?.tracks;
+      if (!tracks) throw new Error(`"${id}" is no drum machine`);
+      const row = tracks.indexOf(track);
+      if (row < 0) throw new Error(`No instrument "${track}"${meant(track, tracks)}`);
+      const pattern = text.replace(/\s/g, "").toLowerCase();
+      if (!/^[x.-]+$/.test(pattern) || pattern.length > STEPS || STEPS % pattern.length) throw new Error(`A pattern is "x" and ".", 1, 2, 4, 8 or ${STEPS} long`);
+      // a shorter pattern repeats
+      const steps = pattern.repeat(STEPS / pattern.length);
+      [...steps].forEach((c, step) => host.run({ op: "step", id, step: row * STEPS + step, value: c === "x" ? 1 : 0 }));
+      return [`${id} ${track}: ${steps.replaceAll("-", ".")}`];
     },
   },
   {
@@ -173,6 +190,9 @@ export const commands: Entry[] = [
         const knobs = type.params.flatMap((p, i) => (p.hidden ? [] : [`${p.name} ${formatValue(p, values[i])}`]));
         return [id, ...knobs].join("  ");
       });
+      for (const { id, type, data } of shown) {
+        type.data?.tracks?.forEach((track, i) => lines.push(`${id} ${track.padEnd(5)} ${data.slice(i * STEPS, (i + 1) * STEPS).map((v) => (v ? "x" : ".")).join("")}`));
+      }
       for (const [from, to] of host.patch.cables()) {
         if (!id || from.startsWith(`${id}.`) || to.startsWith(`${id}.`)) lines.push(`${from} -> ${to}`);
       }
@@ -271,7 +291,9 @@ function candidatesFor(kind: Kind, patch: Patch): string[] {
     case "input": return ports("inputs");
     case "plugged": return patch.cables().map(([, to]) => to);
     case "param": return all.flatMap((m) => m.type.params.filter((p) => !p.hidden).map((p) => `${m.id}.${p.name}`));
-    case "seq": return all.filter((m) => m.type.data).map((m) => m.id);
+    case "seq": return all.filter((m) => m.type.data && !m.type.data.tracks).map((m) => m.id);
+    case "drums": return all.filter((m) => m.type.data?.tracks).map((m) => m.id);
+    case "track": return [...new Set(all.flatMap((m) => m.type.data?.tracks ?? []))];
     case "curve": return all.filter((m) => m.type.text !== undefined).map((m) => m.id);
     case "mode": return ["packed", "even"];
     case "dark": return DARK_MODES;

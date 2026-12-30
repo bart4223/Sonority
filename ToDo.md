@@ -84,14 +84,14 @@ Question: can it play a sequence on its own?
 - [x] New: empty rack
 - [x] Help for the modules
 
-## Phase 12 – Drum machine  (planned)
+## Phase 12 – Drum machine  (delivered, waiting for test)
 Question: is a beat quicker to build than with noise and envelopes?
-- [ ] Module "Drums": kick, snare, closed and open hi-hat, synthesized (no samples)
-- [ ] Pattern grid, 4 rows and 16 steps
-- [ ] Input `clock`, output `mix` and one output per instrument
-- [ ] Knobs: level per instrument, pitch and decay of the kick
-- [ ] Pattern readable in the patch file (`x...x...`), undo and module help
-- [ ] New sample with drums
+- [x] Module "Drums": kick, snare, closed and open hi-hat, synthesized (no samples)
+- [x] Pattern grid, 4 rows and 16 steps
+- [x] Input `clock`, output `mix` and one output per instrument
+- [x] Knobs: level per instrument, pitch and decay of the kick
+- [x] Pattern readable in the patch file (`x...x...`), undo and module help
+- [x] New sample with drums
 
 ## Phase 13 – Stereo  (planned)
 Question: does the sound get wider without making patching harder?

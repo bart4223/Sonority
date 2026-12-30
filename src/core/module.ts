@@ -25,7 +25,8 @@ export type ModuleType = {
   outputs: string[];
   params: ParamSpec[];
   /** Only for modules with more than knobs, e.g. the steps of a sequencer. */
-  data?: { values: number[]; min: number; max: number };
+  /** With "tracks" the values are one row per track, as in a drum machine. */
+  data?: { values: number[]; min: number; max: number; tracks?: string[] };
   /** Only for modules set by a text, the formula of a curve: the text at the start. */
   text?: string;
   /** "source": has a "voices" knob. "sum": one instance for all voices. Else: one per voice it gets. */
