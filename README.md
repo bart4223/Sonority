@@ -159,7 +159,8 @@ Console: `beat drums1 kick x...` (a shorter pattern repeats). Patch files keep i
   Play me, Solo lead, Key bass, Soft pad, Curve organ, Wandering notes, Mino, Chord pad, Chord organ
   (Play me to Curve organ and the two chord samples are played on the keyboard)
 - The folder [samples](samples) holds more patches to open with **Load**: Blue Night, Dub Chords,
-  Glass Keys, Music Box, Ocean Waves and Slow Strings
+  Glass Keys, Music Box, New Waves, Ocean Waves and Slow Strings; with drums and stereo: Night Drive,
+  Broken Beat, Berlin Run, Ping Pong Bells, Stereo Rain and Wide Choir (played on the keyboard)
 - **Save** and **Load** write and read a patch as a JSON file
 - **Editor** shows the rack as JSON, checks it while you type and applies it
 - **Restore** brings back the last patch on start (kept by the browser or app on this computer)

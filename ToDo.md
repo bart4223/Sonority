@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–13 done
+# Sonority – ToDo (Bart4223) · Phases 0–13 done, 14–16 open
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -100,6 +100,33 @@ Question: does the sound get wider without making patching harder?
 - [x] Stereo for delay (ping-pong) and reverb
 - [x] Recording to WAV and MP3 in stereo
 - [x] Module help and a new sample
+
+## Phase 14 – More groove  (planned)
+Question: does the beat sound less like a machine?
+- [ ] Drums: clap and tom, each with its own row, level and output
+- [ ] Clock: swing knob, every second sixteenth comes later
+- [ ] Old patches keep their sound (new rows empty, swing at 0)
+- [ ] Module help and a sample
+
+## Phase 15 – Stereo mixer  (planned)
+Question: can a whole stereo mix be made in one module?
+- [ ] Module "Stereo mixer": per channel a level and a place (pan), outputs left and right
+- [ ] A channel takes a stereo pair as well as a single cable
+- [ ] The mono mixer stays as it is
+- [ ] Module help and a sample
+
+## Phase 16 – Patterns and song  (planned)
+Question: does a loop become a piece of music?
+- [ ] Several patterns (A to D) in sequencer and drums, copy one to another
+- [ ] Switch patterns while playing, at the start of the next bar
+- [ ] Song: the order of the patterns, for example AABA
+- [ ] Patterns and song in the patch file, with undo and console command
+- [ ] Module help and a sample that plays a whole song
+
+## Loose ends
+- [ ] Wiki "Play it": recording to WAV and MP3
+- [ ] LICENSE file (decide whether others may use the code; MIT would be usual, lamejs stays LGPL)
+- [ ] Try MIDI with a real keyboard
 
 ## Direction
 Sonority is meant as an instrument to play. The lab was the starting point.

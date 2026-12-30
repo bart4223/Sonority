@@ -1,0 +1,31 @@
+{
+  "sonority": 1,
+  "name": "Stereo Rain",
+  "modules": [
+    { "id": "noise1", "type": "noise" },
+    { "id": "lfo1", "type": "lfo", "knobs": { "rate": 0.09, "level": 0.7 } },
+    { "id": "lfo2", "type": "lfo", "knobs": { "rate": 0.13, "level": 0.7 } },
+    { "id": "lfo3", "type": "lfo", "knobs": { "rate": 7.3, "level": 0.5 } },
+    { "id": "vcf1", "type": "vcf", "knobs": { "cutoff": 2600, "res": 0.35, "depth": 0.2 } },
+    { "id": "vcf2", "type": "vcf", "knobs": { "cutoff": 500, "res": 0.2, "depth": 0.3 } },
+    { "id": "pan1", "type": "pan", "knobs": { "pan": 0, "depth": 0.9 } },
+    { "id": "pan2", "type": "pan", "knobs": { "pan": 0, "depth": 0.6 } },
+    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.75, "damp": 0.5, "mix": 0.45 } },
+    { "id": "out1", "type": "out", "knobs": { "volume": 0.2 } },
+    { "id": "out2", "type": "out", "knobs": { "volume": 0.25 } }
+  ],
+  "cables": [
+    ["noise1.white", "vcf1.in"],
+    ["lfo3.sine", "vcf1.cutoff"],
+    ["noise1.pink", "vcf2.in"],
+    ["lfo2.tri", "vcf2.cutoff"],
+    ["vcf1.band", "pan1.in"],
+    ["lfo1.sine", "pan1.cv"],
+    ["vcf2.low", "pan2.in"],
+    ["lfo2.sine", "pan2.cv"],
+    ["pan1.left", "out1.left"],
+    ["pan1.right", "out1.right"],
+    ["pan2.left", "out2.left"],
+    ["pan2.right", "out2.right"]
+  ]
+}

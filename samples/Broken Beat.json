@@ -1,0 +1,27 @@
+{
+  "sonority": 1,
+  "name": "Broken Beat",
+  "modules": [
+    { "id": "clock1", "type": "clock", "knobs": { "tempo": 92 } },
+    { "id": "drums1", "type": "drums", "knobs": { "kick": 0.95, "snare": 0.7, "hat": 0.45, "open": 0.3, "tune": 52, "decay": 0.45 }, "pattern": { "kick": "x.x.......x..x..", "snare": "....x..x.x..x...", "hat": "x.x.x.x.x.x.x.xx", "open": ".......x........" } },
+    { "id": "seq1", "type": "seq", "steps": [1, null, null, null, null, null, 1, null, null, null, 4, null, null, 3, null, null] },
+    { "id": "adsr1", "type": "adsr", "knobs": { "attack": 0.01, "decay": 0.35, "sustain": 0.5, "release": 0.2 } },
+    { "id": "curve1", "type": "curve", "knobs": { "freq": 55, "length": 0.5, "a": 1, "b": 1, "c": 0, "d": 0 }, "formula": "sin(x)+sin(3x)/3" },
+    { "id": "vca1", "type": "vca", "knobs": { "gain": 0, "depth": 1 } },
+    { "id": "delay1", "type": "delay", "knobs": { "time": 0.489, "feedback": 0.35, "mix": 1 } },
+    { "id": "out1", "type": "out", "knobs": { "volume": 0.25 } },
+    { "id": "out2", "type": "out", "knobs": { "volume": 0.06 } }
+  ],
+  "cables": [
+    ["clock1.gate", "drums1.clock"],
+    ["clock1.gate", "seq1.clock"],
+    ["seq1.gate", "adsr1.gate"],
+    ["seq1.pitch", "curve1.pitch"],
+    ["curve1.wave", "vca1.in"],
+    ["adsr1.env", "vca1.cv"],
+    ["drums1.snare", "delay1.in"],
+    ["drums1.mix", "out1.left"],
+    ["vca1.out", "out2.left"],
+    ["delay1.left", "out2.right"]
+  ]
+}

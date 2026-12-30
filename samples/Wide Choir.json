@@ -1,0 +1,29 @@
+{
+  "sonority": 1,
+  "name": "Wide Choir",
+  "modules": [
+    { "id": "keys1", "type": "keys", "knobs": { "octave": 0, "glide": 0.03, "voices": 6 } },
+    { "id": "vco1", "type": "vco", "knobs": { "freq": 261.6 } },
+    { "id": "vco2", "type": "vco", "knobs": { "freq": 263.1 } },
+    { "id": "mixer1", "type": "mixer", "knobs": { "level1": 0.45, "level2": 0.45, "level3": 0, "level4": 0 } },
+    { "id": "adsr1", "type": "adsr", "knobs": { "attack": 0.45, "decay": 0.6, "sustain": 0.75, "release": 1.6 } },
+    { "id": "vcf1", "type": "vcf", "knobs": { "cutoff": 1100, "res": 0.25, "depth": 0.3 } },
+    { "id": "vca1", "type": "vca", "knobs": { "gain": 0, "depth": 1 } },
+    { "id": "reverb1", "type": "reverb", "knobs": { "size": 0.88, "damp": 0.45, "mix": 0.55 } },
+    { "id": "out1", "type": "out", "knobs": { "volume": 0.2 } }
+  ],
+  "cables": [
+    ["keys1.pitch", "vco1.pitch"],
+    ["keys1.pitch", "vco2.pitch"],
+    ["vco1.saw", "mixer1.in1"],
+    ["vco2.saw", "mixer1.in2"],
+    ["keys1.gate", "adsr1.gate"],
+    ["mixer1.out", "vcf1.in"],
+    ["adsr1.env", "vcf1.cutoff"],
+    ["vcf1.low", "vca1.in"],
+    ["adsr1.env", "vca1.cv"],
+    ["vca1.out", "reverb1.in"],
+    ["reverb1.left", "out1.left"],
+    ["reverb1.right", "out1.right"]
+  ]
+}
