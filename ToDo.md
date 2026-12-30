@@ -1,4 +1,4 @@
-# Sonority – ToDo (Bart4223) · Phases 0–12 done, 13 open
+# Sonority – ToDo (Bart4223) · Phases 0–13 done
 
 Status: [x] done · [ ] open. Each phase is tested before the next one starts.
 
@@ -93,7 +93,7 @@ Question: is a beat quicker to build than with noise and envelopes?
 - [x] Pattern readable in the patch file (`x...x...`), undo and module help
 - [x] New sample with drums
 
-## Phase 13 – Stereo  (delivered, waiting for test)
+## Phase 13 – Stereo  (done)
 Question: does the sound get wider without making patching harder?
 - [x] Out with a left and a right input; one cable alone plays on both sides, so old patches sound as before
 - [x] Pan module, position also set by a voltage

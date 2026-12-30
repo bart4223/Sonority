@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The wiki pictures: one short GIF per phase, shot from dist/Sonority.html.
-images/SonorityR0.gif is phase 1, R1 is phase 2 and so on; images/title.png shows the whole app.
+images/SonorityR0.gif is phase 1, R1 is phase 2 and so on (phase 11, the wiki itself, has none);
+images/title.png shows the whole app.
 
     npm run build && npm run gifs            all of them
     python3 tools/make_gifs.py 3 8           only phase 3 and 8
@@ -23,7 +24,7 @@ APP = (ROOT / "dist" / "Sonority.html").as_uri()
 OUT = ROOT / "images"
 SIZE = (640, 480)
 VIEW = 800  # width of the window, 4:3; larger than the picture so that text stays readable
-WIDE = {6: 1100, 7: 1100, 8: 1040, 9: 960, 10: 1040}  # phases with more modules need more room
+WIDE = {6: 1100, 7: 1100, 8: 1040, 9: 960, 10: 1040, 12: 1100, 13: 1100}  # phases with more modules need more room
 COLOURS = 48
 # the cables are thin: without a place of their own their colours would get lost in the palette
 CABLES_DARK = ["#ff6b60", "#4cd187", "#ffb02e", "#b78cff", "#5aa9ff", "#6ee7a0"]
@@ -247,7 +248,34 @@ def polyphony(s):
     s.film(1)
 
 
-SCENES = [first_sound, core, cables, move, console, patches, modules, playing, curve, polyphony]
+def drum_machine(s):
+    s.load_sample("groove")
+    s.play()
+    s.film(2.5)
+    for label in ("kick step 4", "snare step 8", "hat step 16", "open step 7"):
+        s.page.locator(f'[data-module="drums1"] [aria-label="{label}"]').click(force=True)
+        s.film(0.7)
+    s.film(1.5)
+    s.turn("drums1", "tune", "ArrowUp", 20, 2)
+    s.turn("drums1", "decay", "ArrowUp", 20, 2)
+    s.film(2)
+
+
+def stereo(s):
+    s.load_sample("wide")
+    s.play()
+    s.film(4)
+    s.turn("delay1", "feedback", "ArrowUp", 20, 2)
+    s.film(1)
+    s.turn("pan1", "depth", "ArrowDown", 40, 4)
+    s.turn("pan1", "pan", "ArrowLeft", 24, 3)
+    s.film(1)
+    s.turn("pan1", "pan", "ArrowRight", 48, 4)
+    s.film(2)
+
+
+# by phase, starting with 1; None: nothing to show
+SCENES = [first_sound, core, cables, move, console, patches, modules, playing, curve, polyphony, None, drum_machine, stereo]
 
 
 def title_picture(browser):
@@ -271,7 +299,7 @@ def title_picture(browser):
 
 
 def main():
-    wanted = [int(a) for a in sys.argv[1:] if a.isdigit()] or range(1, len(SCENES) + 1)
+    wanted = [int(a) for a in sys.argv[1:] if a.isdigit()] or [n for n, scene in enumerate(SCENES, 1) if scene]
     OUT.mkdir(exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
